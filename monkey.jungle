@@ -5,4 +5,10 @@ base.resourcePath = $(base.resourcePath);resources-anim
 
 # Devices without Monkey Motion support: text-only loading.
 fr55.resourcePath = resources;resources-fr55
+fr645.resourcePath = resources
+fr645m.resourcePath = resources
+fr935.resourcePath = resources
+enduro.resourcePath = resources
+enduro3.resourcePath = resources
 vivoactive3.resourcePath = resources;resources-vivoactive3
+vivoactive3m.resourcePath = resources;resources-vivoactive3m

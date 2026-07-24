@@ -6,7 +6,7 @@ CONNECTIQ := $(SDK)/bin/connectiq
 
 DEVICE ?= fenix7s
 # Devices that cannot include Monkey Motion resources (see monkey.jungle).
-NO_ANIM_DEVICES ?= fr55 vivoactive3
+NO_ANIM_DEVICES ?= fr55 fr645 fr645m fr935 vivoactive3 vivoactive3m enduro enduro3
 # Bake MM mappings for every manifest product that is installed locally,
 # except NO_ANIM_DEVICES. Override with COMMON_DEVICES=... if needed.
 COMMON_DEVICES ?= $(shell python3 -c 'import os,re; \
