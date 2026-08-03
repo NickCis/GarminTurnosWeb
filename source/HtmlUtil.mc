@@ -77,16 +77,26 @@ module HtmlUtil {
 
   function decodeEntities(s as String) as String {
     var out = s;
-    out = replaceAll(out, "&nbsp;", " ");
+    // Named entities only (no &#NNN; / &#xHH;). Decode &amp; first so
+    // double-encoded forms like &amp;aacute; still resolve.
     out = replaceAll(out, "&amp;", "&");
+    out = replaceAll(out, "&nbsp;", " ");
     out = replaceAll(out, "&lt;", "<");
     out = replaceAll(out, "&gt;", ">");
-    out = replaceAll(out, "&iacute;", "í");
-    out = replaceAll(out, "&Iacute;", "Í");
+    out = replaceAll(out, "&quot;", "\"");
+    out = replaceAll(out, "&apos;", "'");
+    out = replaceAll(out, "&acute;", "´");
+    out = replaceAll(out, "&grave;", "`");
+    out = replaceAll(out, "&circ;", "^");
+    out = replaceAll(out, "&tilde;", "~");
+    out = replaceAll(out, "&cedil;", "¸");
+    out = replaceAll(out, "&uml;", "¨");
     out = replaceAll(out, "&aacute;", "á");
     out = replaceAll(out, "&Aacute;", "Á");
     out = replaceAll(out, "&eacute;", "é");
     out = replaceAll(out, "&Eacute;", "É");
+    out = replaceAll(out, "&iacute;", "í");
+    out = replaceAll(out, "&Iacute;", "Í");
     out = replaceAll(out, "&oacute;", "ó");
     out = replaceAll(out, "&Oacute;", "Ó");
     out = replaceAll(out, "&uacute;", "ú");
@@ -95,12 +105,32 @@ module HtmlUtil {
     out = replaceAll(out, "&Ntilde;", "Ñ");
     out = replaceAll(out, "&uuml;", "ü");
     out = replaceAll(out, "&Uuml;", "Ü");
-    out = replaceAll(out, "&#237;", "í");
-    out = replaceAll(out, "&#225;", "á");
-    out = replaceAll(out, "&#233;", "é");
-    out = replaceAll(out, "&#243;", "ó");
-    out = replaceAll(out, "&#250;", "ú");
-    out = replaceAll(out, "&#241;", "ñ");
+    out = replaceAll(out, "&auml;", "ä");
+    out = replaceAll(out, "&Auml;", "Ä");
+    out = replaceAll(out, "&ouml;", "ö");
+    out = replaceAll(out, "&Ouml;", "Ö");
+    out = replaceAll(out, "&ccedil;", "ç");
+    out = replaceAll(out, "&Ccedil;", "Ç");
+    out = replaceAll(out, "&iquest;", "¿");
+    out = replaceAll(out, "&iexcl;", "¡");
+    out = replaceAll(out, "&ordm;", "º");
+    out = replaceAll(out, "&ordf;", "ª");
+    out = replaceAll(out, "&deg;", "°");
+    out = replaceAll(out, "&times;", "×");
+    out = replaceAll(out, "&divide;", "÷");
+    out = replaceAll(out, "&plusmn;", "±");
+    out = replaceAll(out, "&middot;", "·");
+    out = replaceAll(out, "&bull;", "•");
+    out = replaceAll(out, "&hellip;", "…");
+    out = replaceAll(out, "&ndash;", "–");
+    out = replaceAll(out, "&mdash;", "—");
+    out = replaceAll(out, "&laquo;", "«");
+    out = replaceAll(out, "&raquo;", "»");
+    out = replaceAll(out, "&euro;", "€");
+    out = replaceAll(out, "&copy;", "©");
+    out = replaceAll(out, "&reg;", "®");
+    out = replaceAll(out, "&trade;", "™");
+    out = replaceAll(out, "&shy;", "");
     return out;
   }
 
