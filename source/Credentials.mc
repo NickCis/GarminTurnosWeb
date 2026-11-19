@@ -24,15 +24,22 @@ module Credentials {
   }
 
   function saveDomain(value as String) as Void {
-    Storage.setValue(KEY_DOMAIN, value);
+    safeSet(KEY_DOMAIN, value);
   }
 
   function saveUsername(value as String) as Void {
-    Storage.setValue(KEY_USERNAME, value);
+    safeSet(KEY_USERNAME, value);
   }
 
   function savePassword(value as String) as Void {
-    Storage.setValue(KEY_PASSWORD, value);
+    safeSet(KEY_PASSWORD, value);
+  }
+
+  function safeSet(key as String, value as String) as Void {
+    try {
+      Storage.setValue(key, value);
+    } catch (ex) {
+    }
   }
 
   function clearStored() as Void {
@@ -60,11 +67,17 @@ module Credentials {
   }
 
   function getStringProp(key as String) as String {
-    var v = Properties.getValue(key);
-    if (v instanceof String) {
-      return v as String;
+    try {
+      var v = Properties.getValue(key);
+      if (v instanceof String) {
+        return v as String;
+      }
+      if (v != null) {
+        return v.toString();
+      }
+    } catch (ex) {
     }
-    return v.toString();
+    return "";
   }
 
   function safeDel(key as String) as Void {

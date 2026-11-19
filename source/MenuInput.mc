@@ -35,11 +35,19 @@ module MenuInput {
 module NavHelper {
   const LIST_WORKOUTS = 1;
   const LIST_TRAININGS = 2;
+  const LIST_WEEK_SESSIONS = 3;
 
   function handleBackFromList(listKind as Number) as Boolean {
     WatchUi.popView(WatchUi.SLIDE_RIGHT);
     if (listKind == LIST_TRAININGS) {
+      ItemListFactory.clearTrainingsView();
+      ItemListFactory.clearWeeksView();
+      AppState.selectedWeek = -2;
       AppController.setScreen(AppController.SCREEN_WORKOUTS);
+    } else if (listKind == LIST_WEEK_SESSIONS) {
+      ItemListFactory.clearTrainingsView();
+      AppState.selectedWeek = -2;
+      AppController.setScreen(AppController.SCREEN_TRAININGS);
     }
     return true;
   }
@@ -52,6 +60,9 @@ module NavHelper {
 
   function handleBackFromLoadingTrainings() as Boolean {
     WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    ItemListFactory.clearTrainingsView();
+    ItemListFactory.clearWeeksView();
+    AppState.selectedWeek = -2;
     AppController.setScreen(AppController.SCREEN_WORKOUTS);
     return true;
   }

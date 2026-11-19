@@ -42,6 +42,7 @@ class TrainingDetailView extends WatchUi.View {
         Graphics.FONT_SMALL,
         Graphics.COLOR_RED
       );
+      RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
       return;
     }
 
@@ -70,6 +71,7 @@ class TrainingDetailView extends WatchUi.View {
       }
       idx += 1;
     }
+    RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
   }
 
   function drawBodyLine(dc as Graphics.Dc, text as String, y as Number) as Void {
@@ -89,34 +91,53 @@ class TrainingDetailView extends WatchUi.View {
   }
 
   function drawTitleBlock(dc as Graphics.Dc, maxW as Number) as Number {
-    if (AppState.detailTitle.length() == 0) {
-      return DetailUi.TITLE_TOP;
-    }
-    var lineH = DetailTextLayout.titleLineHeight(dc);
-    var titleLines = RoundUi.wrapTextLines(
-      dc, AppState.detailTitle, DetailUi.TITLE_FONT, maxW, 2
-    );
     var y = DetailUi.TITLE_TOP;
-    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     var cx = RoundUi.centerX(dc);
-    for (var i = 0; i < titleLines.size(); i++) {
-      var line = titleLines[i];
-      if (line instanceof String) {
+    if (AppState.detailTitle.length() > 0) {
+      var lineH = DetailTextLayout.titleLineHeight(dc);
+      var titleLines = RoundUi.wrapTextLines(
+        dc, AppState.detailTitle, DetailUi.TITLE_FONT, maxW, 2
+      );
+      dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+      for (var i = 0; i < titleLines.size(); i++) {
+        var line = titleLines[i];
+        if (line instanceof String) {
+          dc.drawText(
+            cx,
+            y,
+            DetailUi.TITLE_FONT,
+            line as String,
+            Graphics.TEXT_JUSTIFY_CENTER
+          );
+        }
+        y += lineH;
+      }
+    }
+    if (AppState.detailSubtitle.length() > 0) {
+      var subLines = RoundUi.wrapTextLines(
+        dc, AppState.detailSubtitle, Graphics.FONT_XTINY, maxW, 1
+      );
+      dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+      if (subLines.size() > 0 && subLines[0] instanceof String) {
         dc.drawText(
           cx,
           y,
-          DetailUi.TITLE_FONT,
-          line as String,
+          Graphics.FONT_XTINY,
+          subLines[0] as String,
           Graphics.TEXT_JUSTIFY_CENTER
         );
+        y += dc.getFontHeight(Graphics.FONT_XTINY) + 2;
       }
-      y += lineH;
+    }
+    if (y == DetailUi.TITLE_TOP) {
+      return DetailUi.TITLE_TOP;
     }
     return y + DetailUi.TITLE_BODY_GAP;
   }
 
   function getDisplayLines(dc as Graphics.Dc, bodyTop as Number) as Lang.Array {
-    var key = AppState.detailTitle + "\n" + AppState.detailBody + "\n" + bodyTop.toString();
+    var key = AppState.detailTitle + "\n" + AppState.detailSubtitle + "\n" +
+      AppState.detailBody + "\n" + bodyTop.toString();
     if (key.equals(_linesKey) && AppState.detailLines.size() > 0) {
       return AppState.detailLines;
     }

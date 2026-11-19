@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 module CredentialFields {
@@ -18,21 +19,27 @@ module CredentialFields {
 
   function save(field as Number, value as String) as Void {
     if (field == DOMAIN) {
-      Credentials.saveDomain(value);
+      Credentials.saveDomain(ApiConfig.normalizeDomain(value));
     } else if (field == USERNAME) {
       Credentials.saveUsername(value);
     } else {
       Credentials.savePassword(value);
     }
     SessionStore.clearSession();
+    CacheStore.clearAllData();
+    UiState.resetError();
+    UiState.clearBanner();
   }
 
   function openPicker(field as Number) as Void {
-    WatchUi.pushView(
-      new WatchUi.TextPicker(initialValue(field)),
-      new CredentialTextPickerDelegate(field),
-      WatchUi.SLIDE_LEFT
-    );
+    try {
+      WatchUi.pushView(
+        new WatchUi.TextPicker(initialValue(field)),
+        new CredentialTextPickerDelegate(field),
+        WatchUi.SLIDE_LEFT
+      );
+    } catch (ex) {
+    }
   }
 }
 
@@ -45,15 +52,16 @@ class CredentialTextPickerDelegate extends WatchUi.TextPickerDelegate {
     _field = field;
   }
 
+  // The native TextPicker closes itself after these callbacks.
+  // Do not call WatchUi.popView() here: it would pop the view below.
   function onTextEntered(text as String, changed as Boolean) as Boolean {
+    System.println("[Picker] text entered");
     CredentialFields.save(_field, text);
-    WatchUi.popView(WatchUi.SLIDE_RIGHT);
-    WatchUi.requestUpdate();
     return true;
   }
 
   function onCancel() as Boolean {
-    WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    System.println("[Picker] cancel");
     return true;
   }
 }

@@ -1,9 +1,11 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class WorkoutsView extends WatchUi.View {
   var _loadingAnimation as LoadingAnimationController;
+  var _openTimer as Timer.Timer or Null = null;
 
   function initialize() {
     View.initialize();
@@ -11,14 +13,50 @@ class WorkoutsView extends WatchUi.View {
   }
 
   function onShow() as Void {
+    maybeOpenList();
     WatchUi.requestUpdate();
   }
 
   function onHide() as Void {
     _loadingAnimation.stop(self);
+    stopOpenTimer();
+  }
+
+  function maybeOpenList() as Void {
+    if (UiState.loading || UiState.error != null || AppState.workouts.size() == 0) {
+      return;
+    }
+    if (_openTimer != null) {
+      return;
+    }
+    _openTimer = new Timer.Timer();
+    _openTimer.start(method(:openListNow), 80, false);
+  }
+
+  function openListNow() as Void {
+    _openTimer = null;
+    if (AppController.currentScreen != AppController.SCREEN_WORKOUTS) {
+      return;
+    }
+    try {
+      var cur = WatchUi.getCurrentView();
+      if (cur instanceof Lang.Array && (cur as Lang.Array).size() > 0 &&
+          (cur as Lang.Array)[0] instanceof WorkoutsView) {
+        ItemListFactory.openWorkoutsList();
+      }
+    } catch (ex) {
+    }
+  }
+
+  function stopOpenTimer() as Void {
+    if (_openTimer != null) {
+      _openTimer.stop();
+      _openTimer = null;
+    }
   }
 
   function onUpdate(dc as Graphics.Dc) as Void {
+    maybeOpenList();
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
     dc.clear();
     var h = dc.getHeight();
@@ -37,6 +75,7 @@ class WorkoutsView extends WatchUi.View {
     if (UiState.error != null) {
       dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
       RoundUi.drawCenteredLine(dc, h / 2, UiState.error, Graphics.FONT_SMALL, Graphics.COLOR_RED);
+      RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
       return;
     }
 
@@ -48,6 +87,7 @@ class WorkoutsView extends WatchUi.View {
         Graphics.FONT_SMALL,
         Graphics.COLOR_LT_GRAY
       );
+      RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
       return;
     }
 
@@ -58,6 +98,7 @@ class WorkoutsView extends WatchUi.View {
       Graphics.FONT_SMALL,
       Graphics.COLOR_LT_GRAY
     );
+    RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
   }
 }
 
@@ -78,6 +119,12 @@ class WorkoutsDelegate extends WatchUi.BehaviorDelegate {
   }
 
   function onBack() as Boolean {
+    if (UiState.error != null || AppState.workouts.size() == 0) {
+      UiState.resetError();
+      UiState.clearBanner();
+      ConfigureFlow.showIntro(WatchUi.SLIDE_RIGHT);
+      return true;
+    }
     return false;
   }
 }
@@ -101,7 +148,7 @@ class WorkoutsBootstrapDelegate extends WatchUi.BehaviorDelegate {
     if (!SessionStore.hasSession()) {
       UiState.setLoading(false);
       UiState.resetError();
-      WatchUi.switchToView(new ConfigureView(), new ConfigureDelegate(), WatchUi.SLIDE_RIGHT);
+      ConfigureFlow.showIntro(WatchUi.SLIDE_RIGHT);
       return true;
     }
     return false;

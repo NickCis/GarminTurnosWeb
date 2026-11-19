@@ -5,23 +5,62 @@
   <string id="SettingDomainTitle">Dominio</string>
   <string id="SettingUsernameTitle">Usuario</string>
   <string id="SettingPasswordTitle">Contraseña</string>
+  <string id="SettingApiModeTitle">API de entrenamientos</string>
+  <string id="SettingApiModeAuto">Auto (nueva y luego vieja)</string>
+  <string id="SettingApiModeTraining">Nueva (training)</string>
+  <string id="SettingApiModeEntrenamiento">Vieja (entrenamiento)</string>
+  <string id="SettingApiModeMobile">Móvil (compatibilidad)</string>
 
   <string id="ConfigureTitle">Configuración</string>
-  <string id="ConfigureHint">Abrí el menú para configurar\ndominio, usuario y contraseña.</string>
+  <string id="ConfigureHint">Abrí el menú para buscar el gimnasio\ny configurar usuario y contraseña.</string>
   <string id="ConfigureDomain">Dominio</string>
   <string id="ConfigureUsername">Usuario</string>
   <string id="ConfigurePassword">Contraseña</string>
   <string id="ConfigureContinue">Continuar</string>
   <string id="ConfigureSet">Establecer</string>
   <string id="ConfigureDone">Listo</string>
+  <string id="ConfigureMissingFormat">Falta $1$</string>
+  <string id="ConfigureFooter">Bajá para configurar</string>
+  <string id="ConfigureRetry">Reintentar</string>
+  <string id="ConfigureAlsoTitle">Configurar en Connect IQ</string>
+  <string id="ConfigureAlsoPath">Dispositivo > Apps > Turnos Web</string>
+  <string id="ConfigureIntroBody">También podés configurar desde Connect IQ:\nDispositivo > Apps > Turnos Web > Configuración.</string>
+  <string id="ConfigureIntroHint">Bajá o presioná Start</string>
+  <string id="ConfigureSearchGym">Buscar gimnasio</string>
+  <string id="ConfigureApiMode">Modo de API</string>
+  <string id="ConfigureSearchHint">Escribí el nombre o subdominio del gimnasio.</string>
+  <string id="ConfigureSearchTitle">Gimnasios</string>
+  <string id="ConfigureSearching">Buscando...</string>
+  <string id="ConfigureSearchNoResults">No se encontraron gimnasios</string>
+  <string id="ConfigureSearchError">Error al buscar</string>
+  <string id="ConfigureCompanyFormat">$1$ - $2$</string>
 
   <string id="LoadingLabel">Cargando</string>
   <string id="WorkoutsTitle">Entrenamientos</string>
   <string id="TrainingsTitle">Planificación</string>
+  <string id="WeeksTitle">Semanas</string>
   <string id="DetailTitle">Detalle</string>
   <string id="EmptyWorkouts">Sin entrenamientos</string>
   <string id="EmptyTrainings">Sin planificación</string>
+  <string id="EmptyWeeks">Sin semanas</string>
+  <string id="WeekCurrentLabel">Actual</string>
+  <string id="WeekSessionCountFormat">$1$ sesiones</string>
   <string id="CachedData">Datos en caché</string>
+  <string id="WeekHeaderFormat">Semana $1$</string>
+  <string id="TodayPlan">Hoy</string>
+
+  <string id="ApiModeAuto">Auto</string>
+  <string id="ApiModeTraining">API nueva</string>
+  <string id="ApiModeEntrenamiento">API vieja</string>
+  <string id="ApiModeMobile">API móvil</string>
+
+  <string id="StatusRefreshing">Actualizando...</string>
+  <string id="StatusOfflineCache">Sin conexión - datos guardados</string>
+  <string id="StatusNoPhoneCache">Sin conexión al celular - datos guardados</string>
+  <string id="StatusStaleCache">No se pudo actualizar - datos guardados</string>
+  <string id="StatusAuthCache">Sesión vencida - datos guardados</string>
+  <string id="StatusCacheSaveFailed">No se pudo guardar la caché</string>
+  <string id="StatusUpdated">Actualizado</string>
 
   <string id="ErrorMissingCredentials">Faltan credenciales</string>
   <string id="ErrorLoginHttp">Error de inicio HTTP $1$</string>
@@ -30,17 +69,30 @@
   <string id="ErrorLoginBadJson">Inicio: respuesta inválida</string>
   <string id="ErrorLoginFailed">Inicio fallido: $1$</string>
   <string id="ErrorLoginNoSession">Inicio: sin sesión</string>
-  <string id="ErrorNoSession">Sesión expirada. Abrí el menú y tocá Continuar.</string>
+  <string id="ErrorNoSession">Sesión expirada. Abrí el menú y tocá Iniciar sesión.</string>
   <string id="ErrorNetwork">Error de red: $1$</string>
+  <string id="ErrorNoPhone">Conectá el reloj al celular</string>
+  <string id="ErrorAuth">Usuario o contraseña incorrectos</string>
+  <string id="ErrorAuthDetail">Error de autenticación: $1$</string>
+  <string id="ErrorSessionExpired">Sesión expirada. Iniciá sesión de nuevo.</string>
+  <string id="ErrorNotAvailable">Esta función no está disponible para este gimnasio</string>
+  <string id="ErrorServer">Error del servidor del gimnasio ($1$)</string>
+  <string id="ErrorApi">Error del servidor</string>
   <string id="ErrorDataHttp">Error de datos HTTP $1$</string>
   <string id="ErrorInvalidResponse">Respuesta inválida</string>
   <string id="ErrorNoWorkouts">Sin workouts</string>
   <string id="ErrorNoTrainings">Sin entrenamientos</string>
   <string id="ErrorNoDetail">Sin detalle</string>
   <string id="ErrorOfflineNoCache">Sin conexión ni caché</string>
+  <string id="ErrorCacheSave">No se pudieron guardar los datos en caché</string>
+  <string id="ErrorNoCompanies">No se encontraron gimnasios</string>
+  <string id="ErrorSearchFailed">No se pudo buscar gimnasios</string>
 
   <string id="MenuTitle">Opciones</string>
   <string id="MenuRefresh">Actualizar</string>
+  <string id="MenuLogin">Iniciar sesión</string>
+  <string id="MenuApiMode">Modo de API</string>
   <string id="MenuLogout">Cerrar sesión</string>
   <string id="TrainingLineFormat">$1$ - $2$</string>
+  <string id="ConfigureReadyHint">Listo para continuar</string>
 </strings>

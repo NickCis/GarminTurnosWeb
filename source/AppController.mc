@@ -21,28 +21,71 @@ module AppController {
     currentScreen = screen;
   }
 
+  function isV2Workout() as Boolean {
+    if (AppState.selectedWorkout == null) {
+      return false;
+    }
+    return HttpSupport.stringField(AppState.selectedWorkout, "kind").equals("v2");
+  }
+
   function refreshCurrent() as Void {
     if (currentScreen == SCREEN_WORKOUTS) {
       flows().startWorkouts(true);
     } else if (currentScreen == SCREEN_TRAININGS) {
-      flows().openTrainings(true);
+      if (AppState.selectedWeek >= 0) {
+        flows().refreshWeekSessions();
+      } else if (isV2Workout()) {
+        flows().refreshWeeks();
+      } else {
+        flows().openTrainings(true);
+      }
     } else if (currentScreen == SCREEN_DETAIL) {
       flows().refreshDetail();
     }
   }
 
+  function relogin() as Void {
+    SessionStore.clearSession();
+    UiState.resetError();
+    UiState.clearBanner();
+    if (!Credentials.hasAll()) {
+      ConfigureFlow.showIntro(WatchUi.SLIDE_IMMEDIATE);
+      return;
+    }
+    loginFromConfigure();
+  }
+
+  function cycleApiMode() as Void {
+    CompanySearch.stop();
+    ApiConfig.setMode(ApiConfig.nextMode(ApiConfig.mode()));
+    SessionStore.clearSession();
+    CacheStore.clearAllData();
+    AppState.resetLists();
+    UiState.resetError();
+    UiState.clearBanner();
+    ItemListFactory.reset();
+    if (Credentials.hasAll()) {
+      loginFromConfigure();
+    } else {
+      ConfigureFlow.showIntro(WatchUi.SLIDE_IMMEDIATE);
+    }
+  }
+
   function logout() as Void {
+    CompanySearch.stop();
     SessionStore.clearSession();
     CacheStore.clearAllData();
     Credentials.clearStored();
     AppState.resetLists();
+    ItemListFactory.reset();
     UiState.setLoading(false);
     UiState.resetError();
-    WatchUi.switchToView(new ConfigureView(), new ConfigureDelegate(), WatchUi.SLIDE_IMMEDIATE);
+    ConfigureFlow.showIntro(WatchUi.SLIDE_IMMEDIATE);
   }
 
   function openMainAfterLogin() as Void {
     AppState.resetLists();
+    ItemListFactory.reset();
     WatchUi.switchToView(new WorkoutsView(), new WorkoutsDelegate(), WatchUi.SLIDE_LEFT);
   }
 
@@ -54,7 +97,7 @@ module AppController {
     if (UiState.loading) {
       return;
     }
-    var menu = new AppMenu();
+    var menu = new AppMenu(ApiConfig.modeLabel(ApiConfig.mode()));
     WatchUi.pushView(menu, new AppMenuDelegate(), WatchUi.SLIDE_UP);
   }
 }
@@ -62,6 +105,7 @@ module AppController {
 class FlowCoordinator {
 
   function loginFromConfigure() as Void {
+    CompanySearch.stop();
     if (!Credentials.hasAll()) {
       UiState.setError(L10n.t(Rez.Strings.ErrorMissingCredentials));
       WatchUi.requestUpdate();
@@ -83,14 +127,32 @@ class FlowCoordinator {
 
   function startWorkouts(forceRefresh as Boolean) as Void {
     AppController.setScreen(AppController.SCREEN_WORKOUTS);
+    var cached = CacheStore.getPanel();
     if (!SessionStore.hasSession()) {
-      UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
-      WatchUi.requestUpdate();
+      if (cached != null && cached.size() > 0) {
+        AppState.workouts = AppState.workoutsWithCleanLabels(cached);
+        UiState.setStale(L10n.t(Rez.Strings.StatusAuthCache));
+        ItemListFactory.openWorkoutsList();
+        WatchUi.requestUpdate();
+      } else {
+        UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
+        WatchUi.requestUpdate();
+      }
       return;
     }
+    if (cached != null && cached.size() > 0) {
+      AppState.workouts = AppState.workoutsWithCleanLabels(cached);
+      UiState.setReady(true);
+      ItemListFactory.openWorkoutsList();
+      UiState.beginRefresh();
+      WatchUi.requestUpdate();
+      fetchWorkouts();
+      return;
+    }
+    AppState.workouts = [] as Lang.Array;
     UiState.setLoading(true);
     WatchUi.requestUpdate();
-    fetchPanel();
+    fetchWorkouts();
   }
 
   function openTrainings(forceRefresh as Boolean) as Void {
@@ -98,30 +160,85 @@ class FlowCoordinator {
     if (AppState.selectedWorkout == null) {
       return;
     }
+    var wid = AppState.workoutId(AppState.selectedWorkout);
+    var cached = CacheStore.getTrainings(wid);
+    var isV2 = AppController.isV2Workout();
+    AppState.selectedWeek = -2;
     if (!SessionStore.hasSession()) {
-      UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
-      WatchUi.requestUpdate();
+      if (cached != null && cached.size() > 0) {
+        AppState.trainings = cached;
+        UiState.setStale(L10n.t(Rez.Strings.StatusAuthCache));
+        if (isV2) {
+          ItemListFactory.refreshWeeksMenu();
+        } else {
+          ItemListFactory.refreshTrainingsList();
+        }
+        WatchUi.requestUpdate();
+      } else {
+        UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
+        WatchUi.requestUpdate();
+      }
       return;
     }
-    var wid = AppState.workoutId(AppState.selectedWorkout);
-    if (forceRefresh) {
-      UiState.setLoading(true);
+    if (cached != null && cached.size() > 0) {
+      AppState.trainings = cached;
+      UiState.setReady(true);
+      if (isV2) {
+        UiState.beginRefresh();
+        ItemListFactory.refreshWeeksMenu();
+      } else {
+        ItemListFactory.refreshTrainingsList();
+        UiState.beginRefresh();
+      }
       WatchUi.requestUpdate();
       fetchTrainings();
       return;
     }
-    var cached = CacheStore.getTrainings(wid);
-    if (cached != null && cached.size() > 0) {
-        AppState.trainings = cached;
-        UiState.setReady(true);
-        WatchUi.requestUpdate();
-      ItemListFactory.pushTrainingsList();
-      return;
-    }
     AppState.trainings = [] as Lang.Array;
     AppState.selectedTraining = null;
-    WatchUi.pushView(new TrainingsView(), new TrainingsDelegate(), WatchUi.SLIDE_LEFT);
-    UiState.setLoading(true);
+    if (isV2) {
+      if (ItemListFactory.hasWeeksMenu()) {
+        UiState.beginRefresh();
+        WatchUi.requestUpdate();
+      } else {
+        UiState.setLoading(true);
+        ItemListFactory.pushTrainingsLoading();
+        WatchUi.requestUpdate();
+      }
+    } else if (ItemListFactory.hasTrainingsList()) {
+      UiState.beginRefresh();
+      WatchUi.requestUpdate();
+    } else {
+      UiState.setLoading(true);
+      ItemListFactory.pushTrainingsLoading();
+      WatchUi.requestUpdate();
+    }
+    fetchTrainings();
+  }
+
+  function openWeek(week as Number) as Void {
+    AppController.setScreen(AppController.SCREEN_TRAININGS);
+    AppState.selectedWeek = week;
+    UiState.setReady(true);
+    ItemListFactory.pushWeekSessions(week);
+    WatchUi.requestUpdate();
+  }
+
+  function refreshWeeks() as Void {
+    AppController.setScreen(AppController.SCREEN_TRAININGS);
+    AppState.selectedWeek = -2;
+    UiState.beginRefresh();
+    ItemListFactory.refreshWeeksMenu();
+    WatchUi.requestUpdate();
+    fetchTrainings();
+  }
+
+  function refreshWeekSessions() as Void {
+    if (AppState.selectedWeek < 0) {
+      return;
+    }
+    AppController.setScreen(AppController.SCREEN_TRAININGS);
+    UiState.beginRefresh();
     WatchUi.requestUpdate();
     fetchTrainings();
   }
@@ -131,26 +248,44 @@ class FlowCoordinator {
     if (AppState.selectedTraining == null) {
       return;
     }
+    var tid = AppState.trainingId(AppState.selectedTraining);
+    var cached = CacheStore.getPlani(tid);
     if (!SessionStore.hasSession()) {
-      UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
-      WatchUi.requestUpdate();
+      if (cached != null) {
+        applyDetail(cached);
+        var offlineDetail = new TrainingDetailView();
+        WatchUi.pushView(
+          offlineDetail,
+          new TrainingDetailDelegate(offlineDetail),
+          WatchUi.SLIDE_LEFT
+        );
+        UiState.setStale(L10n.t(Rez.Strings.StatusAuthCache));
+        WatchUi.requestUpdate();
+      } else {
+        UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
+        WatchUi.requestUpdate();
+      }
       return;
     }
-    var tid = AppState.trainingId(AppState.selectedTraining);
-    if (!forceRefresh) {
-      var cached = CacheStore.getPlani(tid);
-      if (cached != null) {
-        applyPlaniItem(cached, true);
-        var detailView = new TrainingDetailView();
-        WatchUi.pushView(detailView, new TrainingDetailDelegate(detailView), WatchUi.SLIDE_LEFT);
-        return;
-      }
+    if (cached != null) {
+      applyDetail(cached);
+      var detailView = new TrainingDetailView();
+      WatchUi.pushView(detailView, new TrainingDetailDelegate(detailView), WatchUi.SLIDE_LEFT);
+      UiState.beginRefresh();
+      WatchUi.requestUpdate();
+      fetchDetail();
+      return;
     }
+    AppState.detailTitle = "";
+    AppState.detailSubtitle = "";
+    AppState.detailBody = "";
+    AppState.detailLines = [] as Lang.Array;
+    AppState.scrollOffset = 0;
     var detail = new TrainingDetailView();
     WatchUi.pushView(detail, new TrainingDetailDelegate(detail), WatchUi.SLIDE_LEFT);
     UiState.setLoading(true);
     WatchUi.requestUpdate();
-    fetchPlani();
+    fetchDetail();
   }
 
   function refreshDetail() as Void {
@@ -159,196 +294,294 @@ class FlowCoordinator {
       return;
     }
     if (!SessionStore.hasSession()) {
-      UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
+      if (AppState.detailBody.length() > 0) {
+        UiState.setStale(L10n.t(Rez.Strings.StatusAuthCache));
+      } else {
+        UiState.setError(L10n.t(Rez.Strings.ErrorNoSession));
+      }
       WatchUi.requestUpdate();
       return;
     }
-    AppState.detailLines = [] as Lang.Array;
-    AppState.scrollOffset = 0;
-    UiState.setLoading(true);
+    UiState.beginRefresh();
     WatchUi.requestUpdate();
-    fetchPlani();
+    fetchDetail();
   }
 
   function handleLoginResult(args as Lang.Array) as Boolean {
     var ok = args[0] as Boolean;
-    var data = args[1];
     var code = args[2] as Number;
-    if (!ok || data == null || !(data instanceof Lang.Dictionary)) {
-      handleLoginFailure(code, data);
-      return false;
-    }
-    var d = data as Lang.Dictionary;
-    if (!TurnosApi.loginOk(d) || !TurnosApi.parseCk(d)) {
-      var err = TurnosApi.loginError(d);
-      if (err.length() == 0) {
-        err = L10n.t(Rez.Strings.ErrorLoginNoSession);
-      }
-      UiState.setError(L10n.tf(Rez.Strings.ErrorLoginFailed, [err] as Lang.Array));
+    var kind = args[3] as String;
+    var msg = args[4] as String;
+    if (!ok) {
+      UiState.setError(loginErrorFor(kind, code, msg));
       WatchUi.requestUpdate();
       return false;
     }
+    UiState.setReady(false);
     return true;
   }
 
-  function handleLoginFailure(code as Number, data as Lang.Object or Null) as Void {
-    if (code < 0) {
-      UiState.setError(L10n.tf(Rez.Strings.ErrorNetwork, [HttpDebug.communicationsErrorLabel(code)] as Lang.Array));
-    } else if (data instanceof Lang.Dictionary) {
-      var err = TurnosApi.loginError(data as Lang.Dictionary);
-      UiState.setError(L10n.tf(Rez.Strings.ErrorLoginWithDetail, [code.toString(), err] as Lang.Array));
-    } else {
-      UiState.setError(L10n.tf(Rez.Strings.ErrorLoginHttp, [code.toString()] as Lang.Array));
+  function loginErrorFor(kind as String, code as Number, msg as String) as String {
+    if (kind.equals(HttpSupport.KIND_NO_PHONE)) {
+      return L10n.t(Rez.Strings.ErrorNoPhone);
     }
-    WatchUi.requestUpdate();
-  }
-
-  function fetchPanel() as Void {
-    TurnosApi.panelMensajes(method(:afterPanel));
-  }
-
-  function afterPanel(args as Lang.Array) as Void {
-    var ok = args[0] as Boolean;
-    var data = args[1];
-    var code = args[2] as Number;
-    var cached = CacheStore.getPanel();
-    if (ok && data != null && data instanceof Lang.Dictionary) {
-      var workouts = TurnosApi.extractWorkouts(data as Lang.Dictionary);
-      if (workouts != null && workouts.size() > 0) {
-        workouts = AppState.workoutsWithCleanLabels(workouts);
-        CacheStore.savePanel(workouts);
-        CacheStore.pruneTrainingsForWorkouts(workouts);
-        AppState.workouts = workouts;
-        UiState.setReady(false);
-        WatchUi.requestUpdate();
-        openWorkoutsMenu();
-        return;
+    if (kind.equals(HttpSupport.KIND_NETWORK)) {
+      return L10n.tf(Rez.Strings.ErrorNetwork, [
+        HttpDebug.communicationsErrorLabel(code)
+      ] as Lang.Array);
+    }
+    if (kind.equals(HttpSupport.KIND_AUTH)) {
+      if (msg.length() > 0) {
+        return L10n.tf(Rez.Strings.ErrorAuthDetail, [msg] as Lang.Array);
       }
+      return L10n.t(Rez.Strings.ErrorAuth);
     }
-    if (cached != null && cached.size() > 0) {
-      AppState.workouts = AppState.workoutsWithCleanLabels(cached);
-      UiState.setReady(true);
-      WatchUi.requestUpdate();
-      openWorkoutsMenu();
+    if (kind.equals(HttpSupport.KIND_NOT_FOUND)) {
+      return L10n.t(Rez.Strings.ErrorNotAvailable);
+    }
+    if (kind.equals(HttpSupport.KIND_SERVER)) {
+      return L10n.tf(Rez.Strings.ErrorServer, [code.toString()] as Lang.Array);
+    }
+    if (kind.equals(HttpSupport.KIND_PARSE)) {
+      return L10n.t(Rez.Strings.ErrorInvalidResponse);
+    }
+    if (kind.equals(HttpSupport.KIND_API)) {
+      if (msg.length() > 0) {
+        return L10n.tf(Rez.Strings.ErrorLoginFailed, [msg] as Lang.Array);
+      }
+      return L10n.t(Rez.Strings.ErrorAuth);
+    }
+    return L10n.tf(Rez.Strings.ErrorLoginHttp, [code.toString()] as Lang.Array);
+  }
+
+  function errorFor(kind as String, code as Number, msg as String) as String {
+    if (kind.equals(HttpSupport.KIND_NO_PHONE)) {
+      return L10n.t(Rez.Strings.ErrorNoPhone);
+    }
+    if (kind.equals(HttpSupport.KIND_NETWORK)) {
+      return L10n.tf(Rez.Strings.ErrorNetwork, [
+        HttpDebug.communicationsErrorLabel(code)
+      ] as Lang.Array);
+    }
+    if (kind.equals(HttpSupport.KIND_AUTH)) {
+      return L10n.t(Rez.Strings.ErrorSessionExpired);
+    }
+    if (kind.equals(HttpSupport.KIND_NOT_FOUND)) {
+      return L10n.t(Rez.Strings.ErrorNotAvailable);
+    }
+    if (kind.equals(HttpSupport.KIND_SERVER)) {
+      return L10n.tf(Rez.Strings.ErrorServer, [code.toString()] as Lang.Array);
+    }
+    if (kind.equals(HttpSupport.KIND_API)) {
+      if (msg.length() > 0) {
+        return msg;
+      }
+      return L10n.t(Rez.Strings.ErrorApi);
+    }
+    if (kind.equals(HttpSupport.KIND_PARSE)) {
+      return L10n.t(Rez.Strings.ErrorInvalidResponse);
+    }
+    return L10n.tf(Rez.Strings.ErrorDataHttp, [code.toString()] as Lang.Array);
+  }
+
+  function bannerFor(kind as String, code as Number, msg as String) as String {
+    if (kind.equals(HttpSupport.KIND_NO_PHONE)) {
+      return L10n.t(Rez.Strings.StatusNoPhoneCache);
+    }
+    if (kind.equals(HttpSupport.KIND_AUTH)) {
+      return L10n.t(Rez.Strings.StatusAuthCache);
+    }
+    if (kind.equals(HttpSupport.KIND_NETWORK)) {
+      return L10n.t(Rez.Strings.StatusOfflineCache);
+    }
+    return L10n.t(Rez.Strings.StatusStaleCache);
+  }
+
+  function fetchWorkouts() as Void {
+    TurnosApi.fetchWorkouts(method(:afterWorkouts));
+  }
+
+  function afterWorkouts(args as Lang.Array) as Void {
+    var ok = args[0] as Boolean;
+    var code = args[2] as Number;
+    var kind = args[3] as String;
+    var msg = args[4] as String;
+    var workouts = null;
+    if (ok && args[1] instanceof Lang.Array) {
+      workouts = AppState.workoutsWithCleanLabels(args[1] as Lang.Array);
+    }
+    var onWorkouts = AppController.currentScreen == AppController.SCREEN_WORKOUTS ||
+      AppController.currentScreen == AppController.SCREEN_NONE;
+    if (workouts != null) {
+      var saved = CacheStore.savePanel(workouts);
+      AppState.workouts = workouts;
+      if (saved && workouts.size() > 0) {
+        CacheStore.pruneTrainingsForWorkouts(workouts);
+      }
+      if (onWorkouts) {
+        UiState.setReady(false);
+        if (!saved) {
+          UiState.setStale(L10n.t(Rez.Strings.StatusCacheSaveFailed));
+        }
+        ItemListFactory.refreshWorkoutsList();
+        WatchUi.requestUpdate();
+      }
       return;
     }
-    if (!ok) {
-      if (code < 0) {
-        UiState.setError(L10n.t(Rez.Strings.ErrorOfflineNoCache));
-      } else {
-        UiState.setError(L10n.tf(Rez.Strings.ErrorDataHttp, [code.toString()] as Lang.Array));
+
+    var cached = CacheStore.getPanel();
+    if (cached != null && cached.size() > 0) {
+      AppState.workouts = AppState.workoutsWithCleanLabels(cached);
+      if (onWorkouts) {
+        UiState.setStale(bannerFor(kind, code, msg));
+        ItemListFactory.refreshWorkoutsList();
+        WatchUi.requestUpdate();
       }
-    } else {
-      UiState.setError(L10n.t(Rez.Strings.ErrorNoWorkouts));
+      return;
     }
-    WatchUi.requestUpdate();
+    if (onWorkouts) {
+      UiState.setError(errorFor(kind, code, msg));
+      WatchUi.requestUpdate();
+    }
   }
 
   function fetchTrainings() as Void {
     if (AppState.selectedWorkout == null) {
       return;
     }
-    var wid = AppState.workoutId(AppState.selectedWorkout);
-    TurnosApi.listTraining(wid, method(:afterTrainings));
+    TurnosApi.fetchTrainings(AppState.selectedWorkout, method(:afterTrainings));
   }
 
   function afterTrainings(args as Lang.Array) as Void {
     var ok = args[0] as Boolean;
-    var data = args[1];
     var code = args[2] as Number;
-    var wid = AppState.selectedWorkout != null ? AppState.workoutId(AppState.selectedWorkout) : "";
-    var cached = wid.length() > 0 ? CacheStore.getTrainings(wid) : null;
-    if (ok && data != null && data instanceof Lang.Dictionary) {
-      var list = TurnosApi.extractTrainings(data as Lang.Dictionary);
-      if (list != null && list.size() > 0) {
-        CacheStore.saveTrainings(wid, list);
-        CacheStore.prunePlaniForTrainings(list);
-        AppState.trainings = list;
-        UiState.setReady(false);
-        WatchUi.requestUpdate();
-        openTrainingsMenu();
-        return;
-      }
+    var kind = args[3] as String;
+    var msg = args[4] as String;
+    var wid = AppState.selectedWorkout != null
+      ? AppState.workoutId(AppState.selectedWorkout)
+      : "";
+    var list = null;
+    if (ok && args[1] instanceof Lang.Array) {
+      list = args[1] as Lang.Array;
     }
-    if (cached != null && cached.size() > 0) {
-      AppState.trainings = cached;
-      UiState.setReady(true);
-      WatchUi.requestUpdate();
-      openTrainingsMenu();
+    var onTrainings = AppController.currentScreen == AppController.SCREEN_TRAININGS;
+    var isV2 = AppController.isV2Workout();
+    if (list != null) {
+      var saved = CacheStore.saveTrainings(wid, list);
+      if (saved && list.size() > 0) {
+        CacheStore.prunePlaniForTrainings(list);
+      }
+      AppState.trainings = list;
+      if (onTrainings) {
+        UiState.setReady(false);
+        if (!saved) {
+          UiState.setStale(L10n.t(Rez.Strings.StatusCacheSaveFailed));
+        }
+        if (isV2) {
+          if (AppState.selectedWeek >= 0) {
+            ItemListFactory.refreshWeekSessions(AppState.selectedWeek);
+          } else {
+            ItemListFactory.replaceTrainingsLoadingWithWeeksMenu();
+          }
+        } else {
+          ItemListFactory.replaceTrainingsLoading();
+        }
+        WatchUi.requestUpdate();
+      }
       return;
     }
-    if (!ok) {
-      if (code < 0) {
-        UiState.setError(L10n.t(Rez.Strings.ErrorOfflineNoCache));
-      } else {
-        UiState.setError(L10n.tf(Rez.Strings.ErrorDataHttp, [code.toString()] as Lang.Array));
+
+    var cached = wid.length() > 0 ? CacheStore.getTrainings(wid) : null;
+    if (cached != null && cached.size() > 0) {
+      AppState.trainings = cached;
+      if (onTrainings) {
+        UiState.setStale(bannerFor(kind, code, msg));
+        if (isV2) {
+          if (AppState.selectedWeek >= 0) {
+            ItemListFactory.refreshWeekSessions(AppState.selectedWeek);
+          } else {
+            ItemListFactory.refreshWeeksMenu();
+          }
+        } else {
+          ItemListFactory.refreshTrainingsList();
+        }
+        WatchUi.requestUpdate();
       }
-    } else {
-      UiState.setError(L10n.t(Rez.Strings.ErrorNoTrainings));
+      return;
     }
-    WatchUi.requestUpdate();
+    if (onTrainings) {
+      UiState.setError(errorFor(kind, code, msg));
+      if (isV2 && AppState.selectedWeek < 0 && ItemListFactory.hasWeeksMenu()) {
+        ItemListFactory.refreshWeeksMenu();
+      }
+      WatchUi.requestUpdate();
+    }
   }
 
-  function fetchPlani() as Void {
+  function fetchDetail() as Void {
     if (AppState.selectedTraining == null) {
       return;
     }
-    var tr = AppState.selectedTraining;
-    var tid = AppState.trainingId(tr);
-    var wod = AppState.dictString(tr, "wod");
-    var tipoWod = AppState.dictString(tr, "tipo_wod");
-    TurnosApi.getPlani(tid, wod, tipoWod, method(:afterPlani));
+    TurnosApi.fetchDetail(AppState.selectedTraining, method(:afterDetail));
   }
 
-  function afterPlani(args as Lang.Array) as Void {
+  function afterDetail(args as Lang.Array) as Void {
     var ok = args[0] as Boolean;
-    var data = args[1];
-    var tid = AppState.selectedTraining != null ? AppState.trainingId(AppState.selectedTraining) : "";
-    var cached = tid.length() > 0 ? CacheStore.getPlani(tid) : null;
-    if (ok && data != null && data instanceof Lang.Dictionary) {
-      var item = TurnosApi.extractPlaniItem(data as Lang.Dictionary, tid);
-      if (item != null) {
-        applyPlaniItem(item, false);
-        return;
-      }
+    var code = args[2] as Number;
+    var kind = args[3] as String;
+    var msg = args[4] as String;
+    var tid = AppState.selectedTraining != null
+      ? AppState.trainingId(AppState.selectedTraining)
+      : "";
+    var detail = null;
+    if (ok && args[1] instanceof Lang.Dictionary) {
+      detail = args[1] as Lang.Dictionary;
     }
-    if (cached != null) {
-      applyPlaniItem(cached, true);
+    if (detail != null) {
+      var saved = CacheStore.savePlani(tid, detail);
+      if (AppController.currentScreen == AppController.SCREEN_DETAIL) {
+        applyDetail(detail);
+        UiState.setReady(false);
+        if (!saved) {
+          UiState.setStale(L10n.t(Rez.Strings.StatusCacheSaveFailed));
+        }
+        WatchUi.requestUpdate();
+      }
       return;
     }
-    if (!ok) {
-      UiState.setError(L10n.t(Rez.Strings.ErrorOfflineNoCache));
-    } else {
-      UiState.setError(L10n.t(Rez.Strings.ErrorNoDetail));
+
+    if (AppController.currentScreen != AppController.SCREEN_DETAIL) {
+      return;
     }
+    var cached = tid.length() > 0 ? CacheStore.getPlani(tid) : null;
+    if (cached != null) {
+      if (AppState.detailBody.length() == 0) {
+        applyDetail(cached);
+      }
+      UiState.setStale(bannerFor(kind, code, msg));
+      WatchUi.requestUpdate();
+      return;
+    }
+    UiState.setError(errorFor(kind, code, msg));
     WatchUi.requestUpdate();
   }
 
-  function applyPlaniItem(item as Lang.Dictionary, cached as Boolean) as Void {
-    var tid = AppState.dictString(item, "id");
-    if (tid.length() == 0 && AppState.selectedTraining != null) {
-      tid = AppState.trainingId(AppState.selectedTraining);
+  function applyDetail(item as Lang.Dictionary) as Void {
+    var title = AppState.dictString(item, "titulo");
+    var subtitle = AppState.dictString(item, "subtitulo");
+    var body = AppState.dictString(item, "detalle");
+    if (body.length() == 0) {
+      body = L10n.t(Rez.Strings.ErrorNoDetail);
     }
-    AppState.detailTitle = AppState.dictString(item, "titulo");
-    var body = HtmlUtil.cleanHtml(AppState.dictString(item, "detalle"));
+    var changed = !AppState.detailTitle.equals(title) ||
+      !AppState.detailSubtitle.equals(subtitle) ||
+      !AppState.detailBody.equals(body);
+    AppState.detailTitle = title;
+    AppState.detailSubtitle = subtitle;
     AppState.detailBody = body;
-    AppState.detailLines = [] as Lang.Array;
-    AppState.scrollOffset = 0;
-    var stored = {
-      "id" => tid,
-      "titulo" => AppState.detailTitle,
-      "detalle" => body
-    };
-    CacheStore.savePlani(tid, stored);
-    UiState.setReady(false);
-    WatchUi.requestUpdate();
-  }
-
-  function openWorkoutsMenu() as Void {
-    ItemListFactory.openWorkoutsList();
-  }
-
-  function openTrainingsMenu() as Void {
-    ItemListFactory.replaceLoadingWithTrainingsList();
+    if (changed) {
+      AppState.detailLines = [] as Lang.Array;
+      AppState.scrollOffset = 0;
+    }
   }
 }

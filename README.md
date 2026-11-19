@@ -1,6 +1,6 @@
 # Turnos Web (Connect IQ)
 
-Aplicación **Connect IQ** para relojes Garmin que permite **consultar entrenamientos** publicados en [Turnos Web Lite](https://play.google.com/store/apps/details?id=com.turnosweb.lite&hl=es_AR) desde la muñeca. Es un **cliente Garmin con funcionalidad reducida**: login, listado de workouts, listado de entrenamientos y visualización del detalle.
+Aplicación **Connect IQ** para relojes Garmin que permite **consultar entrenamientos** publicados en [Turnos Web Lite](https://play.google.com/store/apps/details?id=com.turnosweb.lite&hl=es_AR) desde la muñeca. Es un **cliente Garmin con funcionalidad reducida**: login, búsqueda del gimnasio, listado de planes/sesiones y visualización del detalle. Usa por defecto la **API web nueva** y cae automáticamente a la API vieja o móvil si el gimnasio no la tiene.
 
 ## Requisito previo: cuenta Turnos Web
 
@@ -14,25 +14,28 @@ En el reloj configurarás **dominio**, **usuario** y **contraseña** (los mismos
 
 ### Pantallas y navegación
 
-1. **Configuración inicial** — Si no hay dominio, usuario y contraseña guardados, la app permite ingresarlos en el reloj con el `TextPicker` nativo de Garmin (también configurables desde Garmin Connect IQ en el teléfono).
-2. **Lista de workouts** — Tras un login válido, se obtiene `panelmensajes` y se listan los elementos del array `w`. El usuario selecciona uno con el botón **Start/Stop** estándar.
-3. **Lista de entrenamientos** — Con el workout elegido, se llama a `listtraining` y se listan los entrenamientos. Nueva selección con **Start/Stop**.
-4. **Detalle del entrenamiento** — Se llama a `getplani` y se muestran `titulo` y `detalle` (HTML limpiado a texto legible).
+1. **Configuración inicial** — Una misma vista con dos páginas: la primera es una explicación de pantalla completa (`Dispositivo > Apps > Turnos Web`) con indicador curvo de la acción Start; al bajar o presionar Start aparece la lista: **Buscar gimnasio** primero, luego dominio, usuario, contraseña, modo de API y **Continuar**. **Continuar** se muestra en gris con subtítulo rojo cuando falta un dato. Al subir desde el inicio de la lista se vuelve a la explicación. La búsqueda de gimnasio muestra una pantalla de carga, resultados con nombre/localidad y opción de reintentar si hay error de red.
+2. **Lista de planes/programas** — Tras un login válido se obtienen los planes asignados (API nueva) o los programas (API vieja). El usuario selecciona uno con **Start/Stop**.
+3. **Menú de semanas** — En la API nueva, el plan se divide primero en `Semana 1`, `Semana 2`, etc., marcando y enfocando la **semana actual**. Al entrar a una semana se listan sus sesiones con el **día** como subtítulo (`Lunes`, `Miércoles`, …) y se enfoca la sesión de hoy. En la API vieja se muestra directamente la lista de WODs con fecha.
+4. **Detalle del entrenamiento** — Se muestran título, **subtítulo** (tipo de entrenamiento, formato, etc.) y cuerpo de texto limpio (descripción + bloques de ejercicios en la API nueva; HTML limpiado en la vieja).
 
 **Atrás:** botón **Back/Stop** estándar del reloj.
 
-**Menú (mantener Up/Menu):** opciones **Actualizar** (repetir la petición de la pantalla actual) y **Cerrar sesión** (borrar caché y credenciales para volver a iniciar sesión).
+**Menú (mantener Up/Menu):** **Actualizar**, **Iniciar sesión** (reautenticar), **Modo de API** (Auto/Nueva/Vieja/Móvil) y **Cerrar sesión** (borra caché y credenciales).
 
 ### Caché y conectividad
 
-Para todas las peticiones **excepto el login**, la app usa estrategia **network-first / stale-while-revalidate**:
+Todas las pantallas usan **cache-first / stale-while-revalidate**:
 
-1. Intentar la petición en red.
-2. Si tiene éxito → guardar en caché local y mostrar los datos.
-3. Si falla → usar la caché anterior.
-4. Si no hay caché → mostrar error.
+1. Mostrar de inmediato los datos guardados, si existen.
+2. Consultar la red en segundo plano con el banner `Actualizando…`.
+3. Si la red responde → guardar y reemplazar los datos.
+4. Si falla y hay caché → mantener los datos y mostrar un banner (`Sin conexión · datos guardados`, `Sin conexión al celular · datos guardados`, `No se pudo actualizar · datos guardados` o `Sesión vencida · datos guardados`).
+5. Si falla y no hay caché → mostrar el error bloqueante.
+6. Si falla el guardado en caché → avisar `No se pudo guardar la caché` sin perder lo que ya está en pantalla.
+7. Si no hay sesión válida pero hay caché → abrir en modo **solo caché** con el banner `Sesión vencida · datos guardados`; el menú permite iniciar sesión.
 
-El login valida las credenciales y persiste `ck` para las demás llamadas.
+La app distingue **error de login/autenticación**, **reloj sin conexión al celular**, **error de red** y **error del servidor**. La sesión de la API nueva usa token Bearer con refresh automático; la API móvil usa `app1`/`app2`.
 
 ### Idiomas
 
@@ -40,7 +43,20 @@ Español por defecto; también inglés. Cadenas en `resources/strings/` (inglés
 
 ## API
 
-Referencia de endpoints, cuerpos de petición y campos de respuesta: [docs/API.md](docs/API.md).
+Referencia completa de las tres generaciones de API (nueva `training`, vieja `entrenamiento` y móvil `pwa3`), autenticación, errores, caché y normalización: [docs/API.md](docs/API.md).
+
+### Modos de API
+
+| Modo | Comportamiento |
+|---|---|
+| `Auto` (por defecto) | Intenta `training`; si no hay datos, `entrenamiento`; por último `pwa3` |
+| `Nueva` | Solo `training` |
+| `Vieja` | Solo `entrenamiento` (web) |
+| `Móvil` | Solo `pwa3` (compatibilidad) |
+
+Se configura desde **Garmin Connect IQ → Ajustes → API de entrenamientos** o desde el menú del reloj. Cambiar de modo limpia sesión y caché para evitar mezclar formatos.
+
+> **Privacidad:** no subas capturas HAR ni logs con `Authorization`, `token`, `app1`, `app2`, `password`, email o DNI. El `.gitignore` excluye `*.har`.
 
 ## Requisitos de desarrollo
 
@@ -87,7 +103,7 @@ make build
 make build VARIANT=prod
 ```
 
-La lista de productos está en `manifest.template.xml`. `minSdkVersion` es `3.1.0` (AnimationLayer). Íconos no-40×40: `make icons`. Animaciones: `make animations` (requiere los device packs instalados en el SDK Manager).
+La lista de productos está en `manifest.template.xml`. `minSdkVersion` es `3.1.0` (AnimationLayer). El ícono base es `scripts/assets/turnosweb-icon.png` (logo de Turnos Web); `make icons` lo escala para cada dispositivo. Animaciones: `make animations` (requiere los device packs instalados en el SDK Manager).
 
 Equivalente manual (tras generar el manifest):
 
@@ -134,11 +150,14 @@ En el simulador, configura **dominio**, **usuario** y **contraseña** en **Archi
 
 ## Configurar la cuenta
 
-En el reloj, abre el menú de configuración y completa **dominio**, **usuario** y **contraseña**. La entrada de texto usa el `TextPicker` nativo del dispositivo.
+En el reloj, abre el menú de configuración:
 
-También puedes hacerlo desde el móvil:
+- **Buscar gimnasio** — escribe el nombre o subdominio; la app consulta `getempresas` y muestra los resultados con nombre y localidad. Al elegir uno se guarda el subdominio correcto.
+- **Dominio** — también puedes escribir el subdominio exacto (`mi-gimnasio`) o pegar una URL (`https://mi-gimnasio.turnosweb.com`); se normaliza automáticamente.
+- **Usuario** y **Contraseña** — con el `TextPicker` nativo.
+- **Modo de API** — `Auto`, `Nueva`, `Vieja` o `Móvil` (ver arriba).
 
-Para introducir **dominio**, **usuario** y **contraseña** en el reloj, hazlo desde la app **Garmin Connect IQ** en el teléfono:
+También puedes configurar todo desde el móvil. Para introducir **dominio**, **usuario**, **contraseña** y **modo de API** en el reloj, hazlo desde la app **Garmin Connect IQ** en el teléfono:
 
 1. Abre **Garmin Connect IQ**.
 2. Pulsa **More** (más / menú, según versión).

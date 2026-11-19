@@ -46,6 +46,9 @@ class ItemListView extends WatchUi.View {
   var _rowHeight as Number = 80;
   var _anim as SlotScrollAnimator or Null = null;
   var _listTimer as Timer.Timer or Null = null;
+  var _marquee as TextMarquee;
+  var _marqueeTextW as Number = 0;
+  var _marqueeClipW as Number = 0;
 
   function initialize(title as String, entries as Lang.Array, emptyMsg as String, style as Number) {
     View.initialize();
@@ -54,21 +57,116 @@ class ItemListView extends WatchUi.View {
     _emptyMsg = emptyMsg;
     _style = style;
     _anim = new SlotScrollAnimator();
+    _marquee = new TextMarquee();
     _centerIndex = minCenterIndex();
   }
 
   function minCenterIndex() as Number {
-    if (_entries.size() > 1) {
-      return 1;
+    for (var i = 0; i < _entries.size(); i++) {
+      if (!isHeaderIndex(i)) {
+        return i;
+      }
     }
     return 0;
   }
 
   function maxCenterIndex() as Number {
-    if (_entries.size() == 0) {
-      return 0;
+    for (var i = _entries.size() - 1; i >= 0; i--) {
+      if (!isHeaderIndex(i)) {
+        return i;
+      }
     }
-    return _entries.size() - 1;
+    return 0;
+  }
+
+  function isHeaderIndex(idx as Number) as Boolean {
+    if (idx < 0 || idx >= _entries.size()) {
+      return false;
+    }
+    var e = _entries[idx];
+    if (e instanceof Lang.Dictionary) {
+      return ListUi.isHeader(e as Lang.Dictionary);
+    }
+    return false;
+  }
+
+  function hasSelectableEntries() as Boolean {
+    for (var i = 0; i < _entries.size(); i++) {
+      if (!isHeaderIndex(i)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function nextSelectableIndex(start as Number, delta as Number) as Number or Null {
+    if (delta == 0) {
+      return null;
+    }
+    var idx = start + delta;
+    while (idx >= 0 && idx < _entries.size()) {
+      if (!isHeaderIndex(idx)) {
+        return idx;
+      }
+      idx += delta;
+    }
+    return null;
+  }
+
+  function focusTidx(tidx as Number) as Void {
+    for (var i = 0; i < _entries.size(); i++) {
+      if (isHeaderIndex(i)) {
+        continue;
+      }
+      var e = _entries[i];
+      if (e instanceof Lang.Dictionary) {
+        var t = (e as Lang.Dictionary).get("tidx");
+        if (t instanceof Lang.Number && (t as Lang.Number) == tidx) {
+          _centerIndex = i;
+          _pendingCenter = null;
+          if (_anim != null) {
+            _anim.reset();
+          }
+          _marquee.reset();
+          break;
+        }
+      }
+    }
+    WatchUi.requestUpdate();
+  }
+
+  function setEntries(entries as Lang.Array) as Void {
+    var keepTidx = -1;
+    var current = entryAtIndex(_centerIndex);
+    if (current != null) {
+      var t = current.get("tidx");
+      if (t instanceof Lang.Number) {
+        keepTidx = t as Lang.Number;
+      }
+    }
+    _entries = entries;
+    _pendingCenter = null;
+    if (_anim != null) {
+      _anim.reset();
+    }
+    _marquee.reset();
+    _centerIndex = minCenterIndex();
+    if (keepTidx >= 0) {
+      for (var i = 0; i < _entries.size(); i++) {
+        if (isHeaderIndex(i)) {
+          continue;
+        }
+        var e = _entries[i];
+        if (e instanceof Lang.Dictionary) {
+          var t = (e as Lang.Dictionary).get("tidx");
+          if (t instanceof Lang.Number && (t as Lang.Number) == keepTidx) {
+            _centerIndex = i;
+            break;
+          }
+        }
+      }
+    }
+    WatchUi.requestUpdate();
   }
 
   function getIndex() as Number {
@@ -109,8 +207,7 @@ class ItemListView extends WatchUi.View {
   }
 
   function canMove(delta as Number) as Boolean {
-    var next = _centerIndex + delta;
-    return next >= minCenterIndex() && next <= maxCenterIndex();
+    return nextSelectableIndex(_centerIndex, delta) != null;
   }
 
   function moveSelection(delta as Number) as Void {
@@ -124,9 +221,14 @@ class ItemListView extends WatchUi.View {
     if (_anim != null && _anim.isAnimating()) {
       return;
     }
-    _pendingCenter = _centerIndex + delta;
+    var next = nextSelectableIndex(_centerIndex, delta);
+    if (next == null) {
+      return;
+    }
+    _pendingCenter = next as Number;
+    _marquee.reset();
     if (_anim != null) {
-      _anim.startSlide(_rowHeight, -delta);
+      _anim.startSlide(_rowHeight, -(_pendingCenter - _centerIndex));
     } else {
       _centerIndex = _pendingCenter;
       _pendingCenter = null;
@@ -138,13 +240,20 @@ class ItemListView extends WatchUi.View {
     if (_anim == null) {
       return;
     }
-    if (_anim.tick()) {
+    var changed = _anim.tick();
+    var before = _marquee.getOffset();
+    _marquee.tick(_marqueeTextW, _marqueeClipW);
+    if (_marquee.getOffset() != before) {
+      changed = true;
+    }
+    if (changed) {
       WatchUi.requestUpdate();
     }
     if (!_anim.isAnimating() && _pendingCenter != null) {
       _centerIndex = _pendingCenter;
       _pendingCenter = null;
       _anim.reset();
+      _marquee.reset();
       WatchUi.requestUpdate();
     }
   }
@@ -182,24 +291,46 @@ class ItemListView extends WatchUi.View {
 
     RoundUi.drawMenuHint(dc);
 
-    if (_entries.size() == 0) {
+    if (_entries.size() == 0 || !hasSelectableEntries()) {
+      var msg = _emptyMsg;
+      var color = Graphics.COLOR_LT_GRAY;
+      if (UiState.error != null) {
+        msg = UiState.error;
+        color = Graphics.COLOR_RED;
+      }
       RoundUi.drawCenteredLine(
         dc,
         RoundUi.centerY(dc),
-        _emptyMsg,
+        msg,
         Graphics.FONT_SMALL,
-        Graphics.COLOR_LT_GRAY
+        color
       );
+      RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
       return;
     }
 
     drawSlots(dc);
+    RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
   }
 
   function drawSlots(dc as Graphics.Dc) as Void {
     _rowHeight = SlotListRender.rowHeight(dc);
+    var center = entryAtIndex(_centerIndex);
+    if (center != null && !ListUi.isHeader(center)) {
+      _marqueeTextW = dc.getTextWidthInPixels(entryText(center), Graphics.FONT_SMALL);
+      _marqueeClipW = dc.getWidth() - SlotListRender.TEXT_LEFT - 16;
+    } else {
+      _marqueeTextW = 0;
+      _marqueeClipW = 0;
+    }
     var offsetY = _anim != null ? _anim.getOffsetY() : 0;
-    SlotListRender.drawSlots(dc, _entries, _centerIndex, offsetY);
+    SlotListRender.drawSlots(
+      dc,
+      _entries,
+      _centerIndex,
+      offsetY,
+      _marquee.getOffset()
+    );
   }
 }
 
@@ -308,6 +439,13 @@ class WorkoutsItemListDelegate extends ItemListDelegate {
   }
 
   function onBack() as Boolean {
+    if (UiState.error != null || AppState.workouts.size() == 0) {
+      UiState.resetError();
+      UiState.clearBanner();
+      ItemListFactory.reset();
+      ConfigureFlow.showIntro(WatchUi.SLIDE_RIGHT);
+      return true;
+    }
     return false;
   }
 }
@@ -346,7 +484,44 @@ class TrainingsItemListDelegate extends ItemListDelegate {
   }
 }
 
+class TrainingsWeekItemListDelegate extends TrainingsItemListDelegate {
+  function initialize(view as ItemListView) {
+    TrainingsItemListDelegate.initialize(view);
+  }
+
+  function onBack() as Boolean {
+    return NavHelper.handleBackFromList(NavHelper.LIST_WEEK_SESSIONS);
+  }
+}
+
+class WeeksItemListDelegate extends ItemListDelegate {
+  function initialize(view as ItemListView) {
+    ItemListDelegate.initialize(view, method(:onWeekSelected));
+    AppController.setScreen(AppController.SCREEN_TRAININGS);
+  }
+
+  function onWeekSelected(args as Lang.Array) as Void {
+    var view = args[0] as ItemListView;
+    var entry = view.getSelectedEntry();
+    if (entry == null || ListUi.isHeader(entry)) {
+      return;
+    }
+    var week = entry.get("tidx");
+    if (week instanceof Lang.Number) {
+      AppController.flows().openWeek(week as Lang.Number);
+    }
+  }
+
+  function onBack() as Boolean {
+    return NavHelper.handleBackFromList(NavHelper.LIST_TRAININGS);
+  }
+}
+
 module ItemListFactory {
+  var _workoutsView as ItemListView or Null = null;
+  var _trainingsView as ItemListView or Null = null;
+  var _weeksView as ItemListView or Null = null;
+
   function workoutEntries() as Lang.Array {
     var entries = [] as Lang.Array;
     entries.add(ListUi.headerEntry(L10n.t(Rez.Strings.WorkoutsTitle)));
@@ -364,19 +539,57 @@ module ItemListFactory {
   function trainingEntries() as Lang.Array {
     var entries = [] as Lang.Array;
     entries.add(ListUi.headerEntry(L10n.t(Rez.Strings.TrainingsTitle)));
+    var lastWeek = -2;
     for (var i = 0; i < AppState.trainings.size(); i++) {
       var item = AppState.trainings[i];
       if (!(item instanceof Lang.Dictionary)) {
         continue;
       }
       var d = item as Lang.Dictionary;
+      var week = AppState.trainingWeek(d);
+      if (week >= 0 && week != lastWeek) {
+        entries.add(ListUi.headerEntry(
+          L10n.tf(Rez.Strings.WeekHeaderFormat, [week.toString()] as Lang.Array)
+        ));
+        lastWeek = week;
+      }
       entries.add(
         ListUi.itemEntry(
           AppState.dictString(d, "titulo"),
-          AppState.dictString(d, "fecha"),
+          AppState.trainingSubtitle(d),
           i
         )
       );
+    }
+    return entries;
+  }
+
+  function weekTrainingEntries(week as Number) as Lang.Array {
+    var entries = [] as Lang.Array;
+    entries.add(ListUi.headerEntry(
+      L10n.tf(Rez.Strings.WeekHeaderFormat, [week.toString()] as Lang.Array)
+    ));
+    for (var i = 0; i < AppState.trainings.size(); i++) {
+      var item = AppState.trainings[i];
+      if (!(item instanceof Lang.Dictionary)) {
+        continue;
+      }
+      var d = item as Lang.Dictionary;
+      if (AppState.trainingWeek(d) != week) {
+        continue;
+      }
+      var day = AppState.trainingSubtitle(d);
+      var name = AppState.dictString(d, "titulo");
+      if (name.length() == 0) {
+        name = day;
+      }
+      if (name.length() == 0) {
+        name = L10n.t(Rez.Strings.TrainingsTitle);
+      }
+      // Primary: training name. Secondary: day. Use two title lines.
+      var entry = ListUi.itemEntry(name, day, i);
+      entry.put("bottomSubtitle", true);
+      entries.add(entry);
     }
     return entries;
   }
@@ -388,11 +601,111 @@ module ItemListFactory {
       L10n.t(Rez.Strings.EmptyWorkouts),
       ListUi.STYLE_WORKOUTS
     );
+    _workoutsView = view;
     WatchUi.switchToView(view, new WorkoutsItemListDelegate(view), WatchUi.SLIDE_LEFT);
   }
 
-  function openTrainingsList() as Void {
-    replaceLoadingWithTrainingsList();
+  function refreshWorkoutsList() as Void {
+    if (_workoutsView != null) {
+      _workoutsView.setEntries(workoutEntries());
+    } else {
+      openWorkoutsList();
+    }
+  }
+
+  function weekMenuEntries() as Lang.Array {
+    var entries = [] as Lang.Array;
+    entries.add(ListUi.headerEntry(L10n.t(Rez.Strings.WeeksTitle)));
+    var current = AppState.currentWeek();
+    var weeks = AppState.trainingWeeks();
+    for (var i = 0; i < weeks.size(); i++) {
+      var week = weeks[i];
+      if (!(week instanceof Lang.Number)) {
+        continue;
+      }
+      var n = week as Lang.Number;
+      var subtitle = L10n.tf(
+        Rez.Strings.WeekSessionCountFormat,
+        [AppState.weekSessionCount(n).toString()] as Lang.Array
+      );
+      if (n == current) {
+        subtitle = L10n.t(Rez.Strings.WeekCurrentLabel) + " - " + subtitle;
+      }
+      entries.add(ListUi.itemEntry(
+        L10n.tf(Rez.Strings.WeekHeaderFormat, [n.toString()] as Lang.Array),
+        subtitle,
+        n
+      ));
+    }
+    return entries;
+  }
+
+  function focusCurrentWeek(view as ItemListView) as Void {
+    var current = AppState.currentWeek();
+    if (current >= 0) {
+      view.focusTidx(current);
+    }
+  }
+
+  function pushWeeksMenu() as Void {
+    var view = new ItemListView(
+      L10n.t(Rez.Strings.WeeksTitle),
+      weekMenuEntries(),
+      L10n.t(Rez.Strings.EmptyWeeks),
+      ListUi.STYLE_TRAININGS
+    );
+    _weeksView = view;
+    focusCurrentWeek(view);
+    WatchUi.pushView(view, new WeeksItemListDelegate(view), WatchUi.SLIDE_LEFT);
+  }
+
+  function refreshWeeksMenu() as Void {
+    if (_weeksView != null) {
+      _weeksView.setEntries(weekMenuEntries());
+      focusCurrentWeek(_weeksView);
+    } else {
+      pushWeeksMenu();
+    }
+  }
+
+  function hasWeeksMenu() as Boolean {
+    return _weeksView != null;
+  }
+
+  function replaceTrainingsLoadingWithWeeksMenu() as Void {
+    if (_weeksView != null) {
+      _weeksView.setEntries(weekMenuEntries());
+      focusCurrentWeek(_weeksView);
+      return;
+    }
+    try {
+      WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+    } catch (ex) {
+    }
+    pushWeeksMenu();
+  }
+
+  function clearWeeksView() as Void {
+    _weeksView = null;
+  }
+
+  function pushWeekSessions(week as Number) as Void {
+    var view = new ItemListView(
+      L10n.tf(Rez.Strings.WeekHeaderFormat, [week.toString()] as Lang.Array),
+      weekTrainingEntries(week),
+      L10n.t(Rez.Strings.EmptyTrainings),
+      ListUi.STYLE_TRAININGS
+    );
+    _trainingsView = view;
+    WatchUi.pushView(view, new TrainingsWeekItemListDelegate(view), WatchUi.SLIDE_LEFT);
+  }
+
+  function refreshWeekSessions(week as Number) as Void {
+    if (_trainingsView != null) {
+      _trainingsView.setEntries(weekTrainingEntries(week));
+    } else {
+      pushWeekSessions(week);
+    }
   }
 
   function pushTrainingsList() as Void {
@@ -402,14 +715,45 @@ module ItemListFactory {
       L10n.t(Rez.Strings.EmptyTrainings),
       ListUi.STYLE_TRAININGS
     );
+    _trainingsView = view;
     WatchUi.pushView(view, new TrainingsItemListDelegate(view), WatchUi.SLIDE_LEFT);
   }
 
-  function replaceLoadingWithTrainingsList() as Void {
+  function refreshTrainingsList() as Void {
+    if (_trainingsView != null) {
+      _trainingsView.setEntries(trainingEntries());
+    } else {
+      pushTrainingsList();
+    }
+  }
+
+  function pushTrainingsLoading() as Void {
+    WatchUi.pushView(new TrainingsView(), new TrainingsDelegate(), WatchUi.SLIDE_LEFT);
+  }
+
+  function hasTrainingsList() as Boolean {
+    return _trainingsView != null;
+  }
+
+  function replaceTrainingsLoading() as Void {
+    if (_trainingsView != null) {
+      _trainingsView.setEntries(trainingEntries());
+      return;
+    }
     try {
       WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
     } catch (ex) {
     }
     pushTrainingsList();
+  }
+
+  function clearTrainingsView() as Void {
+    _trainingsView = null;
+  }
+
+  function reset() as Void {
+    _workoutsView = null;
+    _trainingsView = null;
+    _weeksView = null;
   }
 }

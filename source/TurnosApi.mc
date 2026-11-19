@@ -1,289 +1,253 @@
-import Toybox.Communications;
 import Toybox.Lang;
 
-class TurnosApiClient {
-  const OP_LOGIN = 1;
-  const OP_PANEL = 2;
-  const OP_LIST = 3;
-  const OP_PLANI = 4;
+// Public API facade. It selects the API generation, applies the configured
+// fallback chain and returns normalized data to the UI layer.
+class TurnosApiRouter {
+  var _loginCb as Method or Null = null;
+  var _loginMode as Number = ApiConfig.MODE_AUTO;
 
-  var _op as Number = 0;
-  var _lastUrl as String = "";
-  var _callback as Method or Null = null;
-
-  function baseUrl(domain as String) as String {
-    return "https://" + domain + ".turnosweb.com";
-  }
-
-  function jsonHeaders() as Lang.Dictionary {
-    return {
-      "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON,
-      "X-Requested-With" => "com.turnosweb.lite"
-    };
-  }
-
-  function authFields() as Lang.Dictionary or Null {
-    var app1 = SessionStore.getApp1();
-    var app2 = SessionStore.getApp2();
-    if (app1 == null || app2 == null) {
-      return null;
-    }
-    return {
-      "app1" => app1,
-      "app2" => app2,
-      "cookieios" => "",
-      "en" => 0
-    };
-  }
+  var _workCb as Method or Null = null;
+  var _workLastOk as Boolean = false;
+  var _workLastData as Lang.Object or Null = null;
+  var _workLastCode as Number = 0;
+  var _workLastKind as String = "";
+  var _workLastMsg as String = "";
+  var _workHadEmptySuccess as Boolean = false;
 
   function login(callback as Method) as Void {
-    _op = OP_LOGIN;
-    _callback = callback;
-    var domain = Credentials.domain();
-    var body = {
-      "username" => Credentials.username(),
-      "password" => Credentials.password(),
-      "en" => 0
-    };
-    var opts = {
-      :method => Communications.HTTP_REQUEST_METHOD_POST,
-      :headers => jsonHeaders(),
-      :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
-    };
-    var url = baseUrl(domain) + "/pwa/login";
-    _lastUrl = url;
-    HttpDebug.logRequest(url, body, opts);
-    Communications.makeWebRequest(url, body, opts, method(:onHttpResponse));
-  }
-
-  function panelMensajes(callback as Method) as Void {
-    var auth = authFields();
-    if (auth == null) {
-      notifyCallback(false, null, 0);
+    _loginCb = callback;
+    _loginMode = ApiConfig.mode();
+    if (_loginMode == ApiConfig.MODE_MOBILE) {
+      TurnosApiMobile.login(callback);
       return;
     }
-    _op = OP_PANEL;
-    _callback = callback;
-    var domain = Credentials.domain();
-    var opts = {
-      :method => Communications.HTTP_REQUEST_METHOD_POST,
-      :headers => jsonHeaders(),
-      :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
-    };
-    var url = baseUrl(domain) + "/pwa2/panelmensajes";
-    _lastUrl = url;
-    HttpDebug.logRequest(url, auth, opts);
-    Communications.makeWebRequest(url, auth, opts, method(:onHttpResponse));
+    TurnosApiV2.login(method(:afterLoginV2));
   }
 
-  function listTraining(workoutId as String, callback as Method) as Void {
-    var auth = authFields();
-    if (auth == null) {
-      notifyCallback(false, null, 0);
+  function afterLoginV2(args as Lang.Array) as Void {
+    var cb = _loginCb;
+    _loginCb = null;
+    if (cb == null) {
       return;
     }
-    _op = OP_LIST;
-    _callback = callback;
-    var domain = Credentials.domain();
-    var body = copyAuth(auth);
-    body.put("id", workoutId);
-    var opts = {
-      :method => Communications.HTTP_REQUEST_METHOD_POST,
-      :headers => jsonHeaders(),
-      :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
-    };
-    var url = baseUrl(domain) + "/pwa3/listtraining";
-    _lastUrl = url;
-    HttpDebug.logRequest(url, body, opts);
-    Communications.makeWebRequest(url, body, opts, method(:onHttpResponse));
-  }
-
-  function getPlani(
-    trainingId as String,
-    wod as String,
-    tipoWod as String,
-    callback as Method
-  ) as Void {
-    var auth = authFields();
-    if (auth == null) {
-      notifyCallback(false, null, 0);
+    var ok = args[0] as Boolean;
+    var kind = args[3] as String;
+    if (ok) {
+      cb.invoke(args);
       return;
     }
-    _op = OP_PLANI;
-    _callback = callback;
-    var domain = Credentials.domain();
-    var body = copyAuth(auth);
-    body.put("id", trainingId);
-    body.put("wod", wod);
-    body.put("tipo_wod", tipoWod);
-    body.put("tipo", 1);
-    var opts = {
-      :method => Communications.HTTP_REQUEST_METHOD_POST,
-      :headers => jsonHeaders(),
-      :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
-    };
-    var url = baseUrl(domain) + "/pwa3/getplani";
-    _lastUrl = url;
-    HttpDebug.logRequest(url, body, opts);
-    Communications.makeWebRequest(url, body, opts, method(:onHttpResponse));
-  }
-
-  function copyAuth(auth as Lang.Dictionary) as Lang.Dictionary {
-    return {
-      "app1" => auth.get("app1"),
-      "app2" => auth.get("app2"),
-      "cookieios" => "",
-      "en" => 0
-    };
-  }
-
-  (:typecheck(false))
-  function onHttpResponse(responseCode as Number, data as Lang.Dictionary or Lang.String or Null) as Void {
-    HttpDebug.logResponse(_lastUrl, responseCode, data);
-    var ok = responseCode == 200 && data != null && data instanceof Lang.Dictionary;
-    notifyCallback(ok, data, responseCode);
-  }
-
-  function notifyCallback(ok as Boolean, data as Lang.Object or Null, code as Number) as Void {
-    if (_callback == null) {
+    if (_loginMode == ApiConfig.MODE_AUTO && shouldFallback(kind)) {
+      TurnosApiMobile.login(cb);
       return;
     }
-    var cb = _callback;
-    _callback = null;
-    cb.invoke([ok, data, code] as Lang.Array);
+    cb.invoke(args);
+  }
+
+  function shouldFallback(kind as String) as Boolean {
+    return kind.equals(HttpSupport.KIND_NOT_FOUND) ||
+      kind.equals(HttpSupport.KIND_NETWORK) ||
+      kind.equals(HttpSupport.KIND_SERVER) ||
+      kind.equals(HttpSupport.KIND_PARSE);
+  }
+
+  function fetchWorkouts(callback as Method) as Void {
+    _workCb = callback;
+    _workLastOk = false;
+    _workLastData = null;
+    _workLastCode = 0;
+    _workLastKind = "";
+    _workLastMsg = "";
+    _workHadEmptySuccess = false;
+    var mode = ApiConfig.mode();
+    if (mode == ApiConfig.MODE_TRAINING) {
+      TurnosApiV2.fetchTraining(callback);
+      return;
+    }
+    if (mode == ApiConfig.MODE_ENTRENAMIENTO) {
+      TurnosApiLegacyWeb.fetchPrograms(callback);
+      return;
+    }
+    if (mode == ApiConfig.MODE_MOBILE) {
+      TurnosApiMobile.fetchPrograms(callback);
+      return;
+    }
+    if (!SessionStore.hasToken()) {
+      // The v2 login was not available for this gym; go straight to pwa3.
+      TurnosApiMobile.fetchPrograms(callback);
+      return;
+    }
+    TurnosApiV2.fetchTraining(method(:afterWorkoutsV2));
+  }
+
+  function afterWorkoutsV2(args as Lang.Array) as Void {
+    if (hasItems(args)) {
+      finishWorkouts(args);
+      return;
+    }
+    var kind = args[3] as String;
+    if (kind.equals(HttpSupport.KIND_AUTH)) {
+      if (SessionStore.hasMobileSession()) {
+        rememberWorkouts(args);
+        TurnosApiMobile.fetchPrograms(method(:afterWorkoutsMobile));
+      } else {
+        finishWorkouts(args);
+      }
+      return;
+    }
+    rememberWorkouts(args);
+    TurnosApiLegacyWeb.fetchPrograms(method(:afterWorkoutsLegacy));
+  }
+
+  function afterWorkoutsLegacy(args as Lang.Array) as Void {
+    if (hasItems(args)) {
+      finishWorkouts(args);
+      return;
+    }
+    var kind = args[3] as String;
+    if (kind.equals(HttpSupport.KIND_AUTH)) {
+      if (SessionStore.hasMobileSession()) {
+        rememberWorkouts(args);
+        TurnosApiMobile.fetchPrograms(method(:afterWorkoutsMobile));
+      } else {
+        finishWorkouts(args);
+      }
+      return;
+    }
+    rememberWorkouts(args);
+    TurnosApiMobile.fetchPrograms(method(:afterWorkoutsMobile));
+  }
+
+  function afterWorkoutsMobile(args as Lang.Array) as Void {
+    if (hasItems(args)) {
+      finishWorkouts(args);
+      return;
+    }
+    rememberWorkouts(args);
+    finishWorkouts(args);
+  }
+
+  function hasItems(args as Lang.Array) as Boolean {
+    if (!(args[0] as Boolean)) {
+      return false;
+    }
+    var data = args[1];
+    return data instanceof Lang.Array && (data as Lang.Array).size() > 0;
+  }
+
+  function rememberWorkouts(args as Lang.Array) as Void {
+    _workLastOk = args[0] as Boolean;
+    _workLastData = args[1];
+    _workLastCode = args[2] as Number;
+    _workLastKind = args[3] as String;
+    _workLastMsg = args[4] as String;
+    if (_workLastOk) {
+      _workHadEmptySuccess = true;
+    }
+  }
+
+  function finishWorkouts(args as Lang.Array) as Void {
+    var cb = _workCb;
+    _workCb = null;
+    if (cb == null) {
+      return;
+    }
+    if (args[0] as Boolean) {
+      cb.invoke(args);
+      return;
+    }
+    if (_workHadEmptySuccess) {
+      cb.invoke([true, [] as Lang.Array, _workLastCode, HttpSupport.KIND_OK, ""] as Lang.Array);
+      return;
+    }
+    cb.invoke([
+      _workLastOk,
+      _workLastData,
+      _workLastCode,
+      _workLastKind,
+      _workLastMsg
+    ] as Lang.Array);
+  }
+
+  function fetchTrainings(workout as Lang.Dictionary, callback as Method) as Void {
+    var kind = HttpSupport.stringField(workout, "kind");
+    if (kind.equals("v2")) {
+      TurnosApiV2.fetchPlan(workout, callback);
+      return;
+    }
+    if (kind.equals("ent")) {
+      TurnosApiLegacyWeb.fetchList(workout, callback);
+      return;
+    }
+    if (kind.equals("mobile")) {
+      TurnosApiMobile.fetchList(workout, callback);
+      return;
+    }
+    var mode = ApiConfig.mode();
+    if (mode == ApiConfig.MODE_TRAINING) {
+      TurnosApiV2.fetchPlan(workout, callback);
+    } else if (mode == ApiConfig.MODE_ENTRENAMIENTO) {
+      TurnosApiLegacyWeb.fetchList(workout, callback);
+    } else {
+      TurnosApiMobile.fetchList(workout, callback);
+    }
+  }
+
+  function fetchDetail(training as Lang.Dictionary, callback as Method) as Void {
+    var kind = HttpSupport.stringField(training, "kind");
+    if (kind.equals("v2")) {
+      TurnosApiV2.fetchDetail(training, callback);
+      return;
+    }
+    if (kind.equals("ent")) {
+      TurnosApiLegacyWeb.fetchDetail(training, callback);
+      return;
+    }
+    if (kind.equals("mobile")) {
+      TurnosApiMobile.fetchDetail(training, callback);
+      return;
+    }
+    var mode = ApiConfig.mode();
+    if (mode == ApiConfig.MODE_TRAINING) {
+      TurnosApiV2.fetchDetail(training, callback);
+    } else if (mode == ApiConfig.MODE_ENTRENAMIENTO) {
+      TurnosApiLegacyWeb.fetchDetail(training, callback);
+    } else {
+      TurnosApiMobile.fetchDetail(training, callback);
+    }
+  }
+
+  function searchCompanies(query as String, callback as Method) as Void {
+    DirectoryApi.search(query, callback);
   }
 }
 
 module TurnosApi {
-  var _client as TurnosApiClient or Null = null;
+  var _router as TurnosApiRouter or Null = null;
 
-  function client() as TurnosApiClient {
-    if (_client == null) {
-      _client = new TurnosApiClient();
+  function router() as TurnosApiRouter {
+    if (_router == null) {
+      _router = new TurnosApiRouter();
     }
-    return _client;
+    return _router;
   }
 
   function login(callback as Method) as Void {
-    client().login(callback);
+    router().login(callback);
   }
 
-  function panelMensajes(callback as Method) as Void {
-    client().panelMensajes(callback);
+  function fetchWorkouts(callback as Method) as Void {
+    router().fetchWorkouts(callback);
   }
 
-  function listTraining(workoutId as String, callback as Method) as Void {
-    client().listTraining(workoutId, callback);
+  function fetchTrainings(workout as Lang.Dictionary, callback as Method) as Void {
+    router().fetchTrainings(workout, callback);
   }
 
-  function getPlani(
-    trainingId as String,
-    wod as String,
-    tipoWod as String,
-    callback as Method
-  ) as Void {
-    client().getPlani(trainingId, wod, tipoWod, callback);
+  function fetchDetail(training as Lang.Dictionary, callback as Method) as Void {
+    router().fetchDetail(training, callback);
   }
 
-  function parseCk(data as Lang.Dictionary) as Boolean {
-    var ck = data.get("ck");
-    if (ck == null || !(ck instanceof Lang.Dictionary)) {
-      return false;
-    }
-    var ckD = ck as Lang.Dictionary;
-    var app1Raw = ckD.get("0");
-    var app2Raw = ckD.get("1");
-    if (app1Raw == null || app2Raw == null) {
-      return false;
-    }
-    var app1 = toNumber(app1Raw);
-    var app2 = app2Raw.toString();
-    if (app1 == null || app2.length() == 0) {
-      return false;
-    }
-    SessionStore.saveCk(app1, app2);
-    return true;
-  }
-
-  function extractWorkouts(data as Lang.Dictionary) as Lang.Array or Null {
-    var w = data.get("w");
-    if (w == null || !(w instanceof Lang.Array)) {
-      return null;
-    }
-    return w as Lang.Array;
-  }
-
-  function extractTrainings(data as Lang.Dictionary) as Lang.Array or Null {
-    var l = data.get("l");
-    if (l == null || !(l instanceof Lang.Array)) {
-      return null;
-    }
-    return l as Lang.Array;
-  }
-
-  function extractPlaniItem(data as Lang.Dictionary, trainingId as String) as Lang.Dictionary or Null {
-    var l = data.get("l");
-    if (l == null || !(l instanceof Lang.Array)) {
-      return null;
-    }
-    var arr = l as Lang.Array;
-    for (var i = 0; i < arr.size(); i++) {
-      var item = arr[i];
-      if (item instanceof Lang.Dictionary) {
-        var d = item as Lang.Dictionary;
-        var id = dictString(d, "id");
-        if (id.equals(trainingId)) {
-          return d;
-        }
-      }
-    }
-    if (arr.size() > 0 && arr[0] instanceof Lang.Dictionary) {
-      return arr[0] as Lang.Dictionary;
-    }
-    return null;
-  }
-
-  function loginOk(data as Lang.Dictionary) as Boolean {
-    var okVal = data.get("ok");
-    if (okVal != null) {
-      if (okVal instanceof Boolean) {
-        return okVal as Boolean;
-      }
-      if (okVal instanceof Number) {
-        return (okVal as Number) != 0;
-      }
-    }
-    return parseCk(data);
-  }
-
-  function loginError(data as Lang.Dictionary) as String {
-    return dictString(data, "err");
-  }
-
-  function dictString(d as Lang.Dictionary, key as String) as String {
-    var v = d.get(key);
-    if (v == null) {
-      return "";
-    }
-    if (v instanceof String) {
-      return v as String;
-    }
-    return v.toString();
-  }
-
-  function toNumber(v as Lang.Object) as Number or Null {
-    if (v instanceof Number) {
-      return v as Number;
-    }
-    if (v instanceof Float) {
-      return (v as Float).toNumber();
-    }
-    if (v instanceof Long) {
-      return (v as Long).toNumber();
-    }
-    if (v instanceof String) {
-      return (v as String).toNumber();
-    }
-    return null;
+  function searchCompanies(query as String, callback as Method) as Void {
+    router().searchCompanies(query, callback);
   }
 }

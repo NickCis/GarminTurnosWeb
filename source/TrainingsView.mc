@@ -32,6 +32,7 @@ class TrainingsView extends WatchUi.View {
 
     if (UiState.error != null) {
       RoundUi.drawCenteredLine(dc, h / 2, UiState.error, Graphics.FONT_SMALL, Graphics.COLOR_RED);
+      RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
       return;
     }
 
@@ -43,6 +44,7 @@ class TrainingsView extends WatchUi.View {
         Graphics.FONT_SMALL,
         Graphics.COLOR_LT_GRAY
       );
+      RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
       return;
     }
 
@@ -53,6 +55,7 @@ class TrainingsView extends WatchUi.View {
       Graphics.FONT_SMALL,
       Graphics.COLOR_LT_GRAY
     );
+    RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
   }
 }
 

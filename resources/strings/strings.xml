@@ -5,23 +5,62 @@
   <string id="SettingDomainTitle">Domain</string>
   <string id="SettingUsernameTitle">Username</string>
   <string id="SettingPasswordTitle">Password</string>
+  <string id="SettingApiModeTitle">Training API</string>
+  <string id="SettingApiModeAuto">Auto (new, then legacy)</string>
+  <string id="SettingApiModeTraining">New (training)</string>
+  <string id="SettingApiModeEntrenamiento">Legacy (entrenamiento)</string>
+  <string id="SettingApiModeMobile">Mobile (compatibility)</string>
 
   <string id="ConfigureTitle">Setup</string>
-  <string id="ConfigureHint">Open the menu to set\ndomain, user and password.</string>
+  <string id="ConfigureHint">Open the menu to find the gym\nand set user and password.</string>
   <string id="ConfigureDomain">Domain</string>
   <string id="ConfigureUsername">Username</string>
   <string id="ConfigurePassword">Password</string>
   <string id="ConfigureContinue">Continue</string>
   <string id="ConfigureSet">Set</string>
   <string id="ConfigureDone">Done</string>
+  <string id="ConfigureMissingFormat">Missing $1$</string>
+  <string id="ConfigureFooter">Scroll down to configure</string>
+  <string id="ConfigureRetry">Retry</string>
+  <string id="ConfigureAlsoTitle">Set up in Connect IQ</string>
+  <string id="ConfigureAlsoPath">Device > My apps > Turnos Web</string>
+  <string id="ConfigureIntroBody">You can also set it up in Connect IQ:\nDevice > My apps > Turnos Web > Settings.</string>
+  <string id="ConfigureIntroHint">Scroll or press Start</string>
+  <string id="ConfigureSearchGym">Search gym</string>
+  <string id="ConfigureApiMode">API mode</string>
+  <string id="ConfigureSearchHint">Type the gym name or subdomain.</string>
+  <string id="ConfigureSearchTitle">Gyms</string>
+  <string id="ConfigureSearching">Searching...</string>
+  <string id="ConfigureSearchNoResults">No gyms found</string>
+  <string id="ConfigureSearchError">Search failed</string>
+  <string id="ConfigureCompanyFormat">$1$ - $2$</string>
 
   <string id="LoadingLabel">Loading</string>
   <string id="WorkoutsTitle">Workouts</string>
   <string id="TrainingsTitle">Training plan</string>
+  <string id="WeeksTitle">Weeks</string>
   <string id="DetailTitle">Detail</string>
   <string id="EmptyWorkouts">No workouts</string>
   <string id="EmptyTrainings">No training plan</string>
+  <string id="EmptyWeeks">No weeks</string>
+  <string id="WeekCurrentLabel">Current</string>
+  <string id="WeekSessionCountFormat">$1$ sessions</string>
   <string id="CachedData">Cached data</string>
+  <string id="WeekHeaderFormat">Week $1$</string>
+  <string id="TodayPlan">Today</string>
+
+  <string id="ApiModeAuto">Auto</string>
+  <string id="ApiModeTraining">New API</string>
+  <string id="ApiModeEntrenamiento">Legacy API</string>
+  <string id="ApiModeMobile">Mobile API</string>
+
+  <string id="StatusRefreshing">Updating...</string>
+  <string id="StatusOfflineCache">Offline - saved data</string>
+  <string id="StatusNoPhoneCache">No phone connection - saved data</string>
+  <string id="StatusStaleCache">Could not update - saved data</string>
+  <string id="StatusAuthCache">Session expired - saved data</string>
+  <string id="StatusCacheSaveFailed">Could not save cache</string>
+  <string id="StatusUpdated">Updated</string>
 
   <string id="ErrorMissingCredentials">Missing credentials</string>
   <string id="ErrorLoginHttp">Login error HTTP $1$</string>
@@ -30,17 +69,30 @@
   <string id="ErrorLoginBadJson">Login: invalid response</string>
   <string id="ErrorLoginFailed">Login failed: $1$</string>
   <string id="ErrorLoginNoSession">Login: no session</string>
-  <string id="ErrorNoSession">Session expired. Open the menu and tap Continue.</string>
+  <string id="ErrorNoSession">Session expired. Open the menu and tap Log in.</string>
   <string id="ErrorNetwork">Network error: $1$</string>
+  <string id="ErrorNoPhone">Connect the watch to your phone</string>
+  <string id="ErrorAuth">Invalid user or password</string>
+  <string id="ErrorAuthDetail">Authentication error: $1$</string>
+  <string id="ErrorSessionExpired">Session expired. Log in again.</string>
+  <string id="ErrorNotAvailable">This feature is not available for this gym</string>
+  <string id="ErrorServer">Gym server error ($1$)</string>
+  <string id="ErrorApi">Server error</string>
   <string id="ErrorDataHttp">Data error HTTP $1$</string>
   <string id="ErrorInvalidResponse">Invalid response</string>
   <string id="ErrorNoWorkouts">No workouts</string>
   <string id="ErrorNoTrainings">No trainings</string>
   <string id="ErrorNoDetail">No detail</string>
   <string id="ErrorOfflineNoCache">No connection or cache</string>
+  <string id="ErrorCacheSave">Could not save data to cache</string>
+  <string id="ErrorNoCompanies">No gyms found</string>
+  <string id="ErrorSearchFailed">Could not search gyms</string>
 
   <string id="MenuTitle">Options</string>
   <string id="MenuRefresh">Refresh</string>
+  <string id="MenuLogin">Log in</string>
+  <string id="MenuApiMode">API mode</string>
   <string id="MenuLogout">Log out</string>
   <string id="TrainingLineFormat">$1$ - $2$</string>
+  <string id="ConfigureReadyHint">Ready to continue</string>
 </strings>

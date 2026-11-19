@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.StringUtil;
 
 module HtmlUtil {
   function cleanHtml(html as String) as String {
@@ -7,7 +8,23 @@ module HtmlUtil {
     }
     var s = stripHtmlToText(html);
     s = decodeEntities(s);
+    s = stripInvisible(s);
+    s = asciiFallback(s);
     return normalizeLines(s);
+  }
+
+  // Some symbols are not in the watch fonts and render as '?'. Keep the
+  // meaning with ASCII equivalents.
+  function asciiFallback(s as String) as String {
+    var out = s;
+    out = replaceAll(out, "→", "->");
+    out = replaceAll(out, "…", "...");
+    out = replaceAll(out, "·", "-");
+    out = replaceAll(out, "•", "-");
+    out = replaceAll(out, "′", "'");
+    out = replaceAll(out, "–", "-");
+    out = replaceAll(out, "—", "-");
+    return out;
   }
 
   function stripHtmlToText(s as String) as String {
@@ -116,22 +133,56 @@ module HtmlUtil {
     out = replaceAll(out, "&ordm;", "º");
     out = replaceAll(out, "&ordf;", "ª");
     out = replaceAll(out, "&deg;", "°");
-    out = replaceAll(out, "&times;", "×");
-    out = replaceAll(out, "&divide;", "÷");
-    out = replaceAll(out, "&plusmn;", "±");
-    out = replaceAll(out, "&middot;", "·");
-    out = replaceAll(out, "&bull;", "•");
-    out = replaceAll(out, "&hellip;", "…");
-    out = replaceAll(out, "&ndash;", "–");
-    out = replaceAll(out, "&mdash;", "—");
-    out = replaceAll(out, "&laquo;", "«");
-    out = replaceAll(out, "&raquo;", "»");
-    out = replaceAll(out, "&euro;", "€");
-    out = replaceAll(out, "&copy;", "©");
-    out = replaceAll(out, "&reg;", "®");
-    out = replaceAll(out, "&trade;", "™");
+    out = replaceAll(out, "&times;", "x");
+    out = replaceAll(out, "&divide;", "/");
+    out = replaceAll(out, "&plusmn;", "+/-");
+    out = replaceAll(out, "&middot;", "-");
+    out = replaceAll(out, "&bull;", "-");
+    out = replaceAll(out, "&hellip;", "...");
+    out = replaceAll(out, "&ndash;", "-");
+    out = replaceAll(out, "&mdash;", "-");
+    out = replaceAll(out, "&laquo;", "\"");
+    out = replaceAll(out, "&raquo;", "\"");
+    out = replaceAll(out, "&euro;", "EUR");
+    out = replaceAll(out, "&copy;", "(c)");
+    out = replaceAll(out, "&reg;", "(r)");
+    out = replaceAll(out, "&trade;", "(tm)");
     out = replaceAll(out, "&shy;", "");
     return out;
+  }
+
+  // Zero-width / BOM / soft-hyphen junk from Word/CMS. Strip entity forms
+  // (we don't decode numeric entities in general) and the raw Unicode chars.
+  function stripInvisible(s as String) as String {
+    var out = s;
+    out = replaceAll(out, "&#65279;", "");
+    out = replaceAll(out, "&#xFEFF;", "");
+    out = replaceAll(out, "&#xfeff;", "");
+    out = replaceAll(out, "&#8203;", "");
+    out = replaceAll(out, "&#x200B;", "");
+    out = replaceAll(out, "&#x200b;", "");
+    out = replaceAll(out, "&#8204;", "");
+    out = replaceAll(out, "&#x200C;", "");
+    out = replaceAll(out, "&#x200c;", "");
+    out = replaceAll(out, "&#8205;", "");
+    out = replaceAll(out, "&#x200D;", "");
+    out = replaceAll(out, "&#x200d;", "");
+    out = replaceAll(out, "&#8288;", "");
+    out = replaceAll(out, "&#x2060;", "");
+    out = replaceAll(out, "&#173;", "");
+    out = replaceAll(out, "&#xAD;", "");
+    out = replaceAll(out, "&#xad;", "");
+    out = replaceAll(out, utf8Char([0xEF, 0xBB, 0xBF] as Array<Number>), ""); // U+FEFF
+    out = replaceAll(out, utf8Char([0xE2, 0x80, 0x8B] as Array<Number>), ""); // U+200B
+    out = replaceAll(out, utf8Char([0xE2, 0x80, 0x8C] as Array<Number>), ""); // U+200C
+    out = replaceAll(out, utf8Char([0xE2, 0x80, 0x8D] as Array<Number>), ""); // U+200D
+    out = replaceAll(out, utf8Char([0xE2, 0x81, 0xA0] as Array<Number>), ""); // U+2060
+    out = replaceAll(out, utf8Char([0xC2, 0xAD] as Array<Number>), ""); // U+00AD
+    return out;
+  }
+
+  function utf8Char(bytes as Array<Number>) as String {
+    return StringUtil.utf8ArrayToString(bytes);
   }
 
   function normalizeLines(s as String) as String {

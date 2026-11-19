@@ -26,18 +26,43 @@ module SlotListRender {
     return dc.getHeight() / 3;
   }
 
+  function rowHeightWithInset(dc as Graphics.Dc, topInset as Number) as Number {
+    return (dc.getHeight() - topInset) / 3;
+  }
+
   function slotCenterY(dc as Graphics.Dc, slot as Number) as Number {
     var rh = rowHeight(dc);
     return rh * slot + rh / 2;
+  }
+
+  function slotCenterYWithInset(
+    dc as Graphics.Dc,
+    slot as Number,
+    topInset as Number
+  ) as Number {
+    var rh = rowHeightWithInset(dc, topInset);
+    return topInset + rh * slot + rh / 2;
   }
 
   function drawSlots(
     dc as Graphics.Dc,
     entries as Lang.Array,
     centerIndex as Number,
-    offsetY as Number
+    offsetY as Number,
+    marqueeOffset as Number
   ) as Void {
-    var rh = rowHeight(dc);
+    drawSlotsWithInset(dc, entries, centerIndex, offsetY, 0, marqueeOffset);
+  }
+
+  function drawSlotsWithInset(
+    dc as Graphics.Dc,
+    entries as Lang.Array,
+    centerIndex as Number,
+    offsetY as Number,
+    topInset as Number,
+    marqueeOffset as Number
+  ) as Void {
+    var rh = rowHeightWithInset(dc, topInset);
     var w = dc.getWidth();
 
     for (var slot = 0; slot < VISIBLE_ROWS; slot++) {
@@ -50,15 +75,25 @@ module SlotListRender {
         continue;
       }
       var e = entry as Lang.Dictionary;
-      var y = slotCenterY(dc, slot) + offsetY;
+      var y = slotCenterYWithInset(dc, slot, topInset) + offsetY;
       if (isHeader(e)) {
         drawHeaderSlot(dc, y, entryText(e), rh);
       } else {
-        drawItemSlot(dc, y, entryText(e), entrySubtitle(e), rh, w);
+        drawItemSlot(
+          dc,
+          y,
+          entryText(e),
+          entrySubtitle(e),
+          rh,
+          w,
+          entryColor(e, "titleColor", Graphics.COLOR_WHITE),
+          entryColor(e, "subtitleColor", Graphics.COLOR_LT_GRAY),
+          slot == CENTER_ROW ? marqueeOffset : 0
+        );
       }
     }
 
-    drawFixedBar(dc, rh, entries, centerIndex);
+    drawFixedBarWithInset(dc, rh, entries, centerIndex, topInset);
   }
 
   function entryText(entry as Lang.Dictionary) as String {
@@ -77,11 +112,29 @@ module SlotListRender {
     return "";
   }
 
+  function entryColor(entry as Lang.Dictionary, key as String, fallback as Number) as Number {
+    var c = entry.get(key);
+    if (c instanceof Lang.Number) {
+      return c as Lang.Number;
+    }
+    return fallback;
+  }
+
   function drawFixedBar(
     dc as Graphics.Dc,
     slotH as Number,
     entries as Lang.Array,
     centerIndex as Number
+  ) as Void {
+    drawFixedBarWithInset(dc, slotH, entries, centerIndex, 0);
+  }
+
+  function drawFixedBarWithInset(
+    dc as Graphics.Dc,
+    slotH as Number,
+    entries as Lang.Array,
+    centerIndex as Number,
+    topInset as Number
   ) as Void {
     if (centerIndex < 0 || centerIndex >= entries.size()) {
       return;
@@ -93,7 +146,7 @@ module SlotListRender {
     if (isHeader(entry as Lang.Dictionary)) {
       return;
     }
-    var fixedY = slotCenterY(dc, CENTER_ROW);
+    var fixedY = slotCenterYWithInset(dc, CENTER_ROW, topInset);
     drawBar(dc, TEXT_LEFT - BAR_GAP - BAR_WIDTH, fixedY, slotH);
   }
 
@@ -121,12 +174,15 @@ module SlotListRender {
     title as String,
     subtitle as String,
     slotH as Number,
-    w as Number
+    w as Number,
+    titleColor as Number,
+    subtitleColor as Number,
+    marqueeOffset as Number
   ) as Void {
     var textX = TEXT_LEFT;
     var clipW = w - textX - 16;
     if (subtitle.length() == 0) {
-      drawWrappedInSlot(dc, textX, y, clipW, slotH, title, Graphics.FONT_SMALL, Graphics.COLOR_WHITE);
+      drawWrappedInSlot(dc, textX, y, clipW, slotH, title, Graphics.FONT_SMALL, titleColor);
       return;
     }
 
@@ -134,9 +190,8 @@ module SlotListRender {
     var fechaFont = Graphics.FONT_XTINY;
     var tituloLineH = dc.getFontHeight(tituloFont) + 2;
     var dateY = y + dc.getFontHeight(tituloFont) / 2 + 2;
-    var slotTop = y - slotH / 2;
 
-    dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(subtitleColor, Graphics.COLOR_TRANSPARENT);
     dc.drawText(
       textX,
       dateY,
@@ -146,35 +201,21 @@ module SlotListRender {
     );
 
     var titleBottom = dateY - dc.getFontHeight(fechaFont) / 2 - 4;
-    var titleAreaTop = slotTop + 6;
-    var titleAreaH = titleBottom - titleAreaTop;
-    if (titleAreaH < tituloLineH) {
-      titleAreaH = tituloLineH;
-    }
-    var maxTitleLines = titleAreaH / tituloLineH;
-    if (maxTitleLines < 1) {
-      maxTitleLines = 1;
-    }
-    var titleLines = RoundUi.wrapTextLines(dc, title, tituloFont, clipW, maxTitleLines);
-    if (titleLines.size() == 0) {
+    var titleY = titleBottom - tituloLineH + 2;
+    if (title.length() == 0) {
       return;
     }
-    var titleBlockH = titleLines.size() * tituloLineH;
-    var titleStartY = titleBottom - titleBlockH;
-
-    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-    for (var i = 0; i < titleLines.size(); i++) {
-      var line = titleLines[i];
-      if (line instanceof String) {
-        dc.drawText(
-          textX,
-          titleStartY + i * tituloLineH,
-          tituloFont,
-          line as String,
-          Graphics.TEXT_JUSTIFY_LEFT
-        );
-      }
-    }
+    // One-line title. Long text uses the marquee offset instead of wrapping.
+    dc.setClip(textX, titleY, clipW, tituloLineH);
+    dc.setColor(titleColor, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(
+      textX + marqueeOffset,
+      titleY,
+      tituloFont,
+      title,
+      Graphics.TEXT_JUSTIFY_LEFT
+    );
+    dc.clearClip();
   }
 
   function drawWrappedInSlot(

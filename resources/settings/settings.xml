@@ -13,4 +13,13 @@
     <settingConfig type="password"/>
   </setting>
 
+  <setting propertyKey="@Properties.api_mode" title="@Strings.SettingApiModeTitle">
+    <settingConfig type="list">
+      <listEntry value="0">@Strings.SettingApiModeAuto</listEntry>
+      <listEntry value="1">@Strings.SettingApiModeTraining</listEntry>
+      <listEntry value="2">@Strings.SettingApiModeEntrenamiento</listEntry>
+      <listEntry value="3">@Strings.SettingApiModeMobile</listEntry>
+    </settingConfig>
+  </setting>
+
 </settings>

@@ -84,7 +84,7 @@ module HttpDebug {
       var k = keys[i];
       var keyStr = k != null ? k.toString() : "?";
       var v = d.get(k);
-      if (REDACT_SECRETS && (keyStr.equals("password") || keyStr.equals("app2"))) {
+      if (REDACT_SECRETS && isSecretKey(keyStr)) {
         out += keyStr + "=***";
       } else {
         out += keyStr + "=" + (v != null ? v.toString() : "null");
@@ -104,9 +104,22 @@ module HttpDebug {
       var k = keys[i];
       var keyStr = k != null ? k.toString() : "?";
       var v = h.get(k);
-      out += keyStr + "=" + (v != null ? v.toString() : "null");
+      if (REDACT_SECRETS && keyStr.toLower().equals("authorization")) {
+        out += keyStr + "=***";
+      } else {
+        out += keyStr + "=" + (v != null ? v.toString() : "null");
+      }
     }
     out += "}";
     return out;
+  }
+
+  function isSecretKey(key as String) as Boolean {
+    var k = key.toLower();
+    return k.equals("password") ||
+      k.equals("app1") ||
+      k.equals("app2") ||
+      k.equals("token") ||
+      k.equals("authorization");
   }
 }

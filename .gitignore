@@ -23,3 +23,6 @@ external-mir/
 *~
 *.swp
 *.swo
+
+# HAR captures may contain real credentials, tokens and personal data
+*.har

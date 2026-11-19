@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Generate purple TW launcher icons per device (sizes from compiler.json)."""
+"""Generate Turnos Web launcher icons per device (sizes from compiler.json)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-PURPLE = (128, 0, 82, 255)
+LOGO = ROOT / "scripts" / "assets" / "turnosweb-icon.png"
 
 # Non-default launcherIcon sizes from Devices/*/compiler.json.
 # int => square N×N; (w, h) => rectangular.
@@ -71,33 +71,23 @@ def size_key(size: IconSize) -> str:
     return f"{w}x{h}"
 
 
-def font_for(height: int) -> ImageFont.ImageFont:
-    px = max(9, int(round(height * 0.48)))
-    for path in (
-        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
-    ):
-        try:
-            return ImageFont.truetype(path, px)
-        except OSError:
-            pass
-    return ImageFont.load_default()
-
-
 def render(size: IconSize) -> Image.Image:
     w, h = as_wh(size)
-    img = Image.new("RGBA", (w, h), PURPLE)
-    draw = ImageDraw.Draw(img)
-    font = font_for(h)
-    text = "TW"
-    bbox = draw.textbbox((0, 0), text, font=font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    x = (w - tw) / 2 - bbox[0]
-    y = (h - th) / 2 - bbox[1]
-    draw.text((x, y), text, fill=(255, 255, 255, 255), font=font)
-    return img
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    logo = Image.open(LOGO).convert("RGBA")
+
+    # Cover the icon area. For square icons this is an exact resize; for
+    # rectangular launchers (e.g. 40x33) it crops the rounded top/bottom
+    # slightly so the logo fills the width instead of looking tiny.
+    scale = max(w / logo.width, h / logo.height)
+    nw = max(1, int(round(logo.width * scale)))
+    nh = max(1, int(round(logo.height * scale)))
+    resized = logo.resize((nw, nh), Image.LANCZOS)
+    left = max(0, (nw - w) // 2)
+    top = max(0, (nh - h) // 2)
+    cropped = resized.crop((left, top, left + w, top + h))
+    canvas.paste(cropped, (0, 0), cropped)
+    return canvas
 
 
 def write_icon(dir_path: Path, img: Image.Image) -> None:
