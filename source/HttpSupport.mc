@@ -31,6 +31,18 @@ module HttpSupport {
     return true;
   }
 
+  // True when the request never reached a server (no phone, no internet or
+  // timeout). Trying another API generation cannot help in that case.
+  function isOffline(code as Number) as Boolean {
+    return (code <= -1 && code >= -5) ||
+      code == -101 ||
+      code == -103 ||
+      code == Communications.BLE_CONNECTION_UNAVAILABLE ||
+      code == Communications.NETWORK_REQUEST_TIMED_OUT ||
+      code == -1003 ||
+      code == -1004;
+  }
+
   function kind(code as Number, data as Lang.Object or Null) as String {
     if (code < 0) {
       if (!isPhoneConnected()) {

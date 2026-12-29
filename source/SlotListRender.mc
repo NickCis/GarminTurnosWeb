@@ -182,7 +182,17 @@ module SlotListRender {
     var textX = TEXT_LEFT;
     var clipW = w - textX - 16;
     if (subtitle.length() == 0) {
-      drawWrappedInSlot(dc, textX, y, clipW, slotH, title, Graphics.FONT_SMALL, titleColor);
+      dc.setColor(titleColor, Graphics.COLOR_TRANSPARENT);
+      RoundUi.drawMarqueeLine(
+        dc,
+        textX,
+        y - dc.getFontHeight(Graphics.FONT_SMALL) / 2,
+        clipW,
+        title,
+        Graphics.FONT_SMALL,
+        false,
+        marqueeOffset
+      );
       return;
     }
 
@@ -216,57 +226,6 @@ module SlotListRender {
       Graphics.TEXT_JUSTIFY_LEFT
     );
     dc.clearClip();
-  }
-
-  function drawWrappedInSlot(
-    dc as Graphics.Dc,
-    x as Number,
-    y as Number,
-    clipW as Number,
-    slotH as Number,
-    text as String,
-    font as Graphics.FontDefinition,
-    color as Number
-  ) as Void {
-    if (text.length() == 0 || clipW <= 0) {
-      return;
-    }
-    var lineH = dc.getFontHeight(font) + 2;
-    var maxLines = slotH / lineH;
-    if (maxLines < 1) {
-      maxLines = 1;
-    }
-    var lines = RoundUi.wrapTextLines(dc, text, font, clipW, maxLines);
-    if (lines.size() == 0) {
-      return;
-    }
-    var blockH = lines.size() * lineH;
-    var slotTop = y - slotH / 2 + 4;
-    var slotBottom = y + slotH / 2 - 4;
-    var startY = y - blockH / 2;
-    if (startY < slotTop) {
-      startY = slotTop;
-    }
-    if (startY + blockH > slotBottom) {
-      startY = slotBottom - blockH;
-    }
-    if (startY < slotTop) {
-      startY = slotTop;
-    }
-
-    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-    for (var i = 0; i < lines.size(); i++) {
-      var line = lines[i];
-      if (line instanceof String) {
-        dc.drawText(
-          x,
-          startY + i * lineH,
-          font,
-          line as String,
-          Graphics.TEXT_JUSTIFY_LEFT
-        );
-      }
-    }
   }
 
   function drawBar(dc as Graphics.Dc, x as Number, y as Number, slotH as Number) as Void {

@@ -1,3 +1,4 @@
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
@@ -26,6 +27,12 @@ module AppController {
       return false;
     }
     return HttpSupport.stringField(AppState.selectedWorkout, "kind").equals("v2");
+  }
+
+  function canMarkDone() as Boolean {
+    var training = AppState.selectedTraining;
+    return training != null && !UiState.loading && UiState.error == null &&
+      HttpSupport.stringField(training, "kind").equals("v2");
   }
 
   function refreshCurrent() as Void {
@@ -103,6 +110,8 @@ module AppController {
 }
 
 class FlowCoordinator {
+  const NOTICE_MS = 4000;
+  var _markingDone as Boolean = false;
 
   function loginFromConfigure() as Void {
     CompanySearch.stop();
@@ -248,6 +257,7 @@ class FlowCoordinator {
     if (AppState.selectedTraining == null) {
       return;
     }
+    UiState.clearNotice();
     var tid = AppState.trainingId(AppState.selectedTraining);
     var cached = CacheStore.getPlani(tid);
     if (!SessionStore.hasSession()) {
@@ -277,7 +287,6 @@ class FlowCoordinator {
       return;
     }
     AppState.detailTitle = "";
-    AppState.detailSubtitle = "";
     AppState.detailBody = "";
     AppState.detailLines = [] as Lang.Array;
     AppState.scrollOffset = 0;
@@ -566,18 +575,49 @@ class FlowCoordinator {
     WatchUi.requestUpdate();
   }
 
+  function markDone() as Void {
+    if (_markingDone || !AppController.canMarkDone()) {
+      return;
+    }
+    _markingDone = true;
+    UiState.setNotice(L10n.t(Rez.Strings.MarkDoneSaving), Graphics.COLOR_LT_GRAY, 0);
+    WatchUi.requestUpdate();
+    TurnosApi.markDone(AppState.selectedTraining, method(:afterMarkDone));
+  }
+
+  function afterMarkDone(args as Lang.Array) as Void {
+    _markingDone = false;
+    if (args[0] as Boolean) {
+      UiState.setNotice(L10n.t(Rez.Strings.MarkDoneOk), Graphics.COLOR_GREEN, NOTICE_MS);
+      WatchUi.requestUpdate();
+      return;
+    }
+    var msg = L10n.t(Rez.Strings.MarkDoneFailed);
+    if (HttpSupport.isOffline(args[2] as Number)) {
+      msg = L10n.t(Rez.Strings.MarkDoneOffline);
+    } else if ((args[3] as String).equals(HttpSupport.KIND_AUTH)) {
+      msg = L10n.t(Rez.Strings.MarkDoneAuth);
+    }
+    if (AppController.currentScreen == AppController.SCREEN_DETAIL) {
+      UiState.setNotice(msg, Graphics.COLOR_RED, NOTICE_MS);
+    } else {
+      // The user already left the training: do not lose the failure.
+      UiState.clearNotice();
+      UiState.banner = msg;
+      UiState.bannerWarning = true;
+    }
+    WatchUi.requestUpdate();
+  }
+
   function applyDetail(item as Lang.Dictionary) as Void {
     var title = AppState.dictString(item, "titulo");
-    var subtitle = AppState.dictString(item, "subtitulo");
     var body = AppState.dictString(item, "detalle");
     if (body.length() == 0) {
       body = L10n.t(Rez.Strings.ErrorNoDetail);
     }
     var changed = !AppState.detailTitle.equals(title) ||
-      !AppState.detailSubtitle.equals(subtitle) ||
       !AppState.detailBody.equals(body);
     AppState.detailTitle = title;
-    AppState.detailSubtitle = subtitle;
     AppState.detailBody = body;
     if (changed) {
       AppState.detailLines = [] as Lang.Array;

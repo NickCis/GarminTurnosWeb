@@ -55,8 +55,8 @@
   <string id="ApiModeMobile">Mobile API</string>
 
   <string id="StatusRefreshing">Updating...</string>
-  <string id="StatusOfflineCache">Offline - saved data</string>
-  <string id="StatusNoPhoneCache">No phone connection - saved data</string>
+  <string id="StatusOfflineCache">Offline</string>
+  <string id="StatusNoPhoneCache">Offline</string>
   <string id="StatusStaleCache">Could not update - saved data</string>
   <string id="StatusAuthCache">Session expired - saved data</string>
   <string id="StatusCacheSaveFailed">Could not save cache</string>
@@ -95,4 +95,12 @@
   <string id="MenuLogout">Log out</string>
   <string id="TrainingLineFormat">$1$ - $2$</string>
   <string id="ConfigureReadyHint">Ready to continue</string>
+
+  <string id="MarkDone">Mark as done</string>
+  <string id="MarkDoneConfirm">Mark as done?</string>
+  <string id="MarkDoneSaving">Saving...</string>
+  <string id="MarkDoneOk">Done</string>
+  <string id="MarkDoneFailed">Could not save</string>
+  <string id="MarkDoneOffline">Offline, not saved</string>
+  <string id="MarkDoneAuth">Session expired, not saved</string>
 </strings>

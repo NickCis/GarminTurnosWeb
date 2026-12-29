@@ -8,6 +8,7 @@ class TurnosApiV2Client {
   var _planCallback as Method or Null = null;
   var _planWorkout as Lang.Dictionary or Null = null;
   var _detailCallback as Method or Null = null;
+  var _resultCallback as Method or Null = null;
 
   function baseUrl() as String {
     return ApiConfig.baseUrl(Credentials.domain());
@@ -377,6 +378,39 @@ class TurnosApiV2Client {
     cb.invoke([true, detail, code, HttpSupport.KIND_OK, ""] as Lang.Array);
   }
 
+  // Stores the result "Hecho" for today, like the web does.
+  function markDone(training as Lang.Dictionary, callback as Method) as Void {
+    var body = {
+      "subdomain" => Credentials.domain(),
+      "entrenamiento_id" => HttpSupport.numberField(training, "id"),
+      "resultado" => "Hecho",
+      "rx" => 0,
+      "escala" => "",
+      "comentario" => ""
+    } as Lang.Dictionary;
+    var asignacionId = HttpSupport.numberField(training, "asignacion_id");
+    if (asignacionId != null) {
+      body.put("asignacion_id", asignacionId);
+    }
+    _resultCallback = callback;
+    request(
+      "/v2/training/resultado",
+      {} as Lang.Dictionary,
+      body,
+      Communications.HTTP_REQUEST_METHOD_POST,
+      true,
+      method(:afterMarkDone)
+    );
+  }
+
+  function afterMarkDone(args as Lang.Array) as Void {
+    var cb = _resultCallback;
+    _resultCallback = null;
+    if (cb != null) {
+      cb.invoke(args);
+    }
+  }
+
   function normalizeWorkouts(payload as Lang.Dictionary) as Lang.Array {
     var out = [] as Lang.Array;
     var seen = {} as Lang.Dictionary;
@@ -723,11 +757,8 @@ class TurnosApiV2Client {
       body = HtmlUtil.cleanHtml(plain);
     }
 
+    // Shown as the first body line; the header only has the name and the clock.
     var meta = "";
-    var tipo = HttpSupport.stringField(ent, "tipo_nombre");
-    if (tipo.length() > 0) {
-      meta = tipo;
-    }
     var formato = HttpSupport.stringField(ent, "formato");
     if (formato.length() > 0) {
       meta = appendPart(meta, formato);
@@ -743,6 +774,10 @@ class TurnosApiV2Client {
     var duracion = HttpSupport.stringField(ent, "duracion_min");
     if (duracion.length() > 0) {
       meta = appendPart(meta, duracion + " min");
+    }
+
+    if (meta.length() > 0) {
+      body = body.length() > 0 ? meta + "\n" + body : meta;
     }
 
     var blocks = HttpSupport.arrayField(ent, "bloques");
@@ -772,7 +807,7 @@ class TurnosApiV2Client {
     return {
       "id" => id,
       "titulo" => title,
-      "subtitulo" => meta,
+      "subtitulo" => HttpSupport.stringField(ent, "tipo_nombre"),
       "detalle" => body
     } as Lang.Dictionary;
   }
@@ -854,6 +889,10 @@ module TurnosApiV2 {
 
   function fetchPlan(workout as Lang.Dictionary, callback as Method) as Void {
     client().fetchPlan(workout, callback);
+  }
+
+  function markDone(training as Lang.Dictionary, callback as Method) as Void {
+    client().markDone(training, callback);
   }
 
   function fetchDetail(training as Lang.Dictionary, callback as Method) as Void {

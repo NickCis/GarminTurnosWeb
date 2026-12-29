@@ -103,10 +103,21 @@ class WorkoutsView extends WatchUi.View {
 }
 
 class WorkoutsDelegate extends WatchUi.BehaviorDelegate {
+  var _startTimer as Timer.Timer or Null = null;
 
   function initialize() {
     BehaviorDelegate.initialize();
     AppController.setScreen(AppController.SCREEN_WORKOUTS);
+    // This runs inside getInitialView(): switching views or handling a failed
+    // request here is unsafe, so start once the view exists.
+    UiState.setLoading(true);
+    var t = new Timer.Timer();
+    _startTimer = t;
+    t.start(method(:startNow), 50, false);
+  }
+
+  function startNow() as Void {
+    _startTimer = null;
     AppController.flows().startWorkouts(false);
   }
 

@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.System;
 
 module UiState {
   var loading as Boolean = false;
@@ -7,6 +8,10 @@ module UiState {
   var banner as String or Null = null;
   var bannerWarning as Boolean = false;
   var refreshing as Boolean = false;
+  var notice as String or Null = null;
+  var noticeColor as Number = 0;
+  var noticeMs as Number = 0;
+  var noticeStart as Number = 0;
 
   function resetError() as Void {
     error = null;
@@ -61,6 +66,26 @@ module UiState {
     bannerWarning = true;
   }
 
+  // Short message shown in place of the clock on the detail screen.
+  // durationMs == 0 keeps it until it is replaced or cleared.
+  function setNotice(msg as String, color as Number, durationMs as Number) as Void {
+    notice = msg;
+    noticeColor = color;
+    noticeMs = durationMs;
+    noticeStart = System.getTimer();
+  }
+
+  function clearNotice() as Void {
+    notice = null;
+  }
+
+  function currentNotice() as String or Null {
+    if (notice != null && noticeMs > 0 && System.getTimer() - noticeStart >= noticeMs) {
+      notice = null;
+    }
+    return notice;
+  }
+
   function clearBanner() as Void {
     banner = null;
     bannerWarning = false;
@@ -75,7 +100,6 @@ module AppState {
   var selectedTraining as Lang.Dictionary or Null = null;
   var selectedWeek as Number = -2;
   var detailTitle as String = "";
-  var detailSubtitle as String = "";
   var detailBody as String = "";
   var detailLines as Lang.Array = [] as Lang.Array;
   var scrollOffset as Number = 0;
@@ -87,7 +111,6 @@ module AppState {
     selectedTraining = null;
     selectedWeek = -2;
     detailTitle = "";
-    detailSubtitle = "";
     detailBody = "";
     detailLines = [] as Lang.Array;
     scrollOffset = 0;

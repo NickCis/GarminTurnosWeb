@@ -85,13 +85,16 @@ class LoadingAnimationController {
   }
 
   function stop(view as WatchUi.View) as Void {
-    if (_layer != null) {
-      _layer.stop();
+    // Clear the reference first: stopping may fire animation events, and they
+    // must not restart a layer that is being removed.
+    var layer = _layer;
+    _layer = null;
+    if (layer != null) {
       try {
-        view.removeLayer(_layer);
+        layer.stop();
+        view.removeLayer(layer);
       } catch (ex) {
       }
-      _layer = null;
     }
     if (_textLayer != null) {
       try {
@@ -113,9 +116,9 @@ class LoadingAnimationDelegate extends WatchUi.AnimationDelegate {
   }
 
   function onAnimationEvent(event as WatchUi.AnimationEvent, options as Lang.Dictionary) as Void {
+    // Loop only on normal completion. A canceled animation was stopped on
+    // purpose and must not start again.
     if (event == WatchUi.ANIMATION_EVENT_COMPLETE) {
-      _controller.didFinish();
-    } else if (event == WatchUi.ANIMATION_EVENT_CANCELED) {
       _controller.didFinish();
     }
   }

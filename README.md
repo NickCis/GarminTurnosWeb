@@ -17,7 +17,7 @@ En el reloj configurarás **dominio**, **usuario** y **contraseña** (los mismos
 1. **Configuración inicial** — Una misma vista con dos páginas: la primera es una explicación de pantalla completa (`Dispositivo > Apps > Turnos Web`) con indicador curvo de la acción Start; al bajar o presionar Start aparece la lista: **Buscar gimnasio** primero, luego dominio, usuario, contraseña, modo de API y **Continuar**. **Continuar** se muestra en gris con subtítulo rojo cuando falta un dato. Al subir desde el inicio de la lista se vuelve a la explicación. La búsqueda de gimnasio muestra una pantalla de carga, resultados con nombre/localidad y opción de reintentar si hay error de red.
 2. **Lista de planes/programas** — Tras un login válido se obtienen los planes asignados (API nueva) o los programas (API vieja). El usuario selecciona uno con **Start/Stop**.
 3. **Menú de semanas** — En la API nueva, el plan se divide primero en `Semana 1`, `Semana 2`, etc., marcando y enfocando la **semana actual**. Al entrar a una semana se listan sus sesiones con el **día** como subtítulo (`Lunes`, `Miércoles`, …) y se enfoca la sesión de hoy. En la API vieja se muestra directamente la lista de WODs con fecha.
-4. **Detalle del entrenamiento** — Se muestran título, **subtítulo** (tipo de entrenamiento, formato, etc.) y cuerpo de texto limpio (descripción + bloques de ejercicios en la API nueva; HTML limpiado en la vieja).
+4. **Detalle del entrenamiento** — Se muestran el título (una línea, con carrusel si es largo), la **hora** y el cuerpo de texto limpio (descripción + bloques de ejercicios en la API nueva; HTML limpiado en la vieja). En la API nueva, **Start** abre un menú con **Marcar como hecho**, que pide confirmación antes de guardar.
 
 **Atrás:** botón **Back/Stop** estándar del reloj.
 
@@ -30,7 +30,7 @@ Todas las pantallas usan **cache-first / stale-while-revalidate**:
 1. Mostrar de inmediato los datos guardados, si existen.
 2. Consultar la red en segundo plano con el banner `Actualizando…`.
 3. Si la red responde → guardar y reemplazar los datos.
-4. Si falla y hay caché → mantener los datos y mostrar un banner (`Sin conexión · datos guardados`, `Sin conexión al celular · datos guardados`, `No se pudo actualizar · datos guardados` o `Sesión vencida · datos guardados`).
+4. Si falla y hay caché → mantener los datos y mostrar un banner (`Offline`, `No se pudo actualizar · datos guardados` o `Sesión vencida · datos guardados`).
 5. Si falla y no hay caché → mostrar el error bloqueante.
 6. Si falla el guardado en caché → avisar `No se pudo guardar la caché` sin perder lo que ya está en pantalla.
 7. Si no hay sesión válida pero hay caché → abrir en modo **solo caché** con el banner `Sesión vencida · datos guardados`; el menú permite iniciar sesión.

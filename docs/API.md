@@ -527,12 +527,53 @@ Detalle de una sesión.
 
 1. Si `descripcion_html` no está vacío, limpiar HTML y usarlo como cuerpo.
 2. Si no, usar `descripcion`.
-3. Agregar una línea de metadatos (`tipo_nombre`, `formato`, `time_cap_min`, `rondas`, `duracion_min`).
+3. Agregar una línea de metadatos, si hay (`formato`, `time_cap_min`, `rondas`, `duracion_min`).
 4. Por cada bloque, agregar su `nombre` (excepto `Ejercicios`) y por cada item:
    `series`x`repeticiones` + `nombre` + extras (`carga`, `descanso`, `tempo`, `notas`).
 5. Si no hay bloques ni descripción, mostrar “Sin detalle”.
 
-### 4.4 Endpoints nuevos relacionados (no usados por esta app)
+### 4.4 `POST /v2/training/resultado`
+
+Guarda un resultado del usuario. Es lo que usa "Marcar como hecho". Requiere `Authorization: Bearer <token>`.
+
+**Body (JSON):**
+
+```json
+{
+  "subdomain": "<subdominio>",
+  "entrenamiento_id": 51,
+  "asignacion_id": 135,
+  "resultado": "Hecho",
+  "rx": 0,
+  "escala": "",
+  "comentario": ""
+}
+```
+
+**Respuesta:**
+
+```json
+{
+  "ok": true,
+  "data": {
+    "resultado": {
+      "id": 122,
+      "fecha": "2026-12-29",
+      "resultado": "Hecho",
+      "rx": false,
+      "escala": null,
+      "comentario": null,
+      "origen": "cliente"
+    }
+  }
+}
+```
+
+- No se envía fecha: el servidor la asigna.
+- Después del POST, `training/entrenamiento` devuelve ese resultado en `data.mis_resultados[]`. La app no lo muestra.
+- `training/plan` incluye `data.hechos[]` (`entrenamiento_id`, `fecha`), que la web usa para contar los hechos de la semana.
+
+### 4.5 Endpoints nuevos relacionados (no usados por esta app)
 
 La app web también expone, entre otros:
 
@@ -541,7 +582,8 @@ La app web también expone, entre otros:
 | `GET /v2/training/wod` | Detalle de un WOD |
 | `GET /v2/training/catalogo` | Catálogo de planes/entrenamientos |
 | `GET /v2/training/ejercicios`, `/movimiento` | Ejercicios y movimientos |
-| `GET /v2/training/marcas`, `/marca`, `/resultado` | Marcas y resultados |
+| `GET /v2/training/marcas`, `/marca` | Marcas |
+| `POST /v2/training/borrarresultado` | Borra un resultado (`id`) |
 | `GET /v2/training/ranking` | Ranking |
 | `GET /v2/entrenamiento/benchmark(s)`, `/leaderboard`, `/scores`, `/registro` | Benchmarks y scores |
 
@@ -880,8 +922,7 @@ Estrategia **cache-first / stale-while-revalidate**:
 2. Lanzar la petición de red en segundo plano con un banner “Actualizando…”.
 3. Si la red responde, guardar y reemplazar los datos.
 4. Si falla y hay caché, mantener los datos y mostrar un banner:
-   - `Sin conexión · datos guardados`
-   - `Sin conexión al celular · datos guardados`
+   - `Offline` (sin internet o sin celular)
    - `No se pudo actualizar · datos guardados`
    - `Sesión vencida · datos guardados`
 5. Si falla y no hay caché, mostrar el error bloqueante.

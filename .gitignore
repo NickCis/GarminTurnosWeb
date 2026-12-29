@@ -26,3 +26,4 @@ external-mir/
 
 # HAR captures may contain real credentials, tokens and personal data
 *.har
+/lib/

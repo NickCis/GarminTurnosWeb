@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 
 module DetailUi {
   const SIDE_MARGIN = 20;
@@ -28,6 +29,18 @@ module DetailTextLayout {
       w = 48;
     }
     return w;
+  }
+
+  // Visible width of the title line. On round screens it is the chord at the
+  // top edge of the text, so the title is never cut by the bezel.
+  function titleWidth(dc as Graphics.Dc) as Number {
+    var w = dc.getWidth();
+    if (w != dc.getHeight()) {
+      return w - DetailUi.SIDE_MARGIN * 2;
+    }
+    var r = w / 2;
+    var dy = r - DetailUi.TITLE_TOP;
+    return Math.sqrt(r * r - dy * dy).toNumber() * 2 - 12;
   }
 
   function textXAt(dc as Graphics.Dc, y as Number) as Number {

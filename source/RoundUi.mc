@@ -121,15 +121,13 @@ module RoundUi {
     var lineH = dc.getFontHeight(font);
     var result = Graphics.fitTextToArea(text, font, maxWidth, lineH * maxLines, false);
     if (result == null) {
-      return [] as Lang.Array;
+      // Null means the text does not fit: truncate instead of drawing nothing.
+      result = Graphics.fitTextToArea(text, font, maxWidth, lineH * maxLines, true);
     }
-    if (result instanceof Lang.Array) {
-      return result as Lang.Array;
+    if (result == null) {
+      return [text] as Lang.Array;
     }
-    if (result instanceof String) {
-      return [result] as Lang.Array;
-    }
-    return [] as Lang.Array;
+    return DetailTextLayout.splitParagraphs(result);
   }
 
   (:typecheck(false))
@@ -217,6 +215,27 @@ module RoundUi {
     var maxW = maxWidthAtY(dc, y);
     var line = ellipsizeLine(dc, text, Graphics.FONT_XTINY, maxW);
     dc.drawText(centerX(dc), y, Graphics.FONT_XTINY, line, Graphics.TEXT_JUSTIFY_CENTER);
+  }
+
+  // One line of text. Text wider than the clip is left-aligned and shifted by
+  // the marquee offset; shorter text uses the requested alignment.
+  function drawMarqueeLine(
+    dc as Graphics.Dc,
+    x as Number,
+    top as Number,
+    clipW as Number,
+    text as String,
+    font as Graphics.FontDefinition,
+    centered as Boolean,
+    marqueeOffset as Number
+  ) as Void {
+    if (centered && dc.getTextWidthInPixels(text, font) <= clipW) {
+      dc.drawText(x + clipW / 2, top, font, text, Graphics.TEXT_JUSTIFY_CENTER);
+      return;
+    }
+    dc.setClip(x, top, clipW, dc.getFontHeight(font) + 2);
+    dc.drawText(x + marqueeOffset, top, font, text, Graphics.TEXT_JUSTIFY_LEFT);
+    dc.clearClip();
   }
 
   function drawClippedText(

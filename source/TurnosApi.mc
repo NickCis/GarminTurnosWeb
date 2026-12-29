@@ -36,7 +36,8 @@ class TurnosApiRouter {
       cb.invoke(args);
       return;
     }
-    if (_loginMode == ApiConfig.MODE_AUTO && shouldFallback(kind)) {
+    if (_loginMode == ApiConfig.MODE_AUTO && shouldFallback(kind) &&
+        !HttpSupport.isOffline(args[2] as Number)) {
       TurnosApiMobile.login(cb);
       return;
     }
@@ -84,6 +85,11 @@ class TurnosApiRouter {
       finishWorkouts(args);
       return;
     }
+    if (HttpSupport.isOffline(args[2] as Number)) {
+      rememberWorkouts(args);
+      finishWorkouts(args);
+      return;
+    }
     var kind = args[3] as String;
     if (kind.equals(HttpSupport.KIND_AUTH)) {
       if (SessionStore.hasMobileSession()) {
@@ -100,6 +106,11 @@ class TurnosApiRouter {
 
   function afterWorkoutsLegacy(args as Lang.Array) as Void {
     if (hasItems(args)) {
+      finishWorkouts(args);
+      return;
+    }
+    if (HttpSupport.isOffline(args[2] as Number)) {
+      rememberWorkouts(args);
       finishWorkouts(args);
       return;
     }
@@ -216,6 +227,11 @@ class TurnosApiRouter {
     }
   }
 
+  // Only the new API can store results.
+  function markDone(training as Lang.Dictionary, callback as Method) as Void {
+    TurnosApiV2.markDone(training, callback);
+  }
+
   function searchCompanies(query as String, callback as Method) as Void {
     DirectoryApi.search(query, callback);
   }
@@ -245,6 +261,10 @@ module TurnosApi {
 
   function fetchDetail(training as Lang.Dictionary, callback as Method) as Void {
     router().fetchDetail(training, callback);
+  }
+
+  function markDone(training as Lang.Dictionary, callback as Method) as Void {
+    router().markDone(training, callback);
   }
 
   function searchCompanies(query as String, callback as Method) as Void {
