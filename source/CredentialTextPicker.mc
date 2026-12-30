@@ -1,5 +1,4 @@
 import Toybox.Lang;
-import Toybox.System;
 import Toybox.WatchUi;
 
 module CredentialFields {
@@ -55,13 +54,13 @@ class CredentialTextPickerDelegate extends WatchUi.TextPickerDelegate {
   // The native TextPicker closes itself after these callbacks.
   // Do not call WatchUi.popView() here: it would pop the view below.
   function onTextEntered(text as String, changed as Boolean) as Boolean {
-    System.println("[Picker] text entered");
+    HttpDebug.log("[Picker] text entered");
     CredentialFields.save(_field, text);
     return true;
   }
 
   function onCancel() as Boolean {
-    System.println("[Picker] cancel");
+    HttpDebug.log("[Picker] cancel");
     return true;
   }
 }

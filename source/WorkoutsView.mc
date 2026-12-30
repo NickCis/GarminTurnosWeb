@@ -23,7 +23,7 @@ class WorkoutsView extends WatchUi.View {
   }
 
   function maybeOpenList() as Void {
-    if (UiState.loading || UiState.error != null || AppState.workouts.size() == 0) {
+    if (UiState.starting || UiState.loading || UiState.error != null || AppState.workouts.size() == 0) {
       return;
     }
     if (_openTimer != null) {
@@ -38,14 +38,8 @@ class WorkoutsView extends WatchUi.View {
     if (AppController.currentScreen != AppController.SCREEN_WORKOUTS) {
       return;
     }
-    try {
-      var cur = WatchUi.getCurrentView();
-      if (cur instanceof Lang.Array && (cur as Lang.Array).size() > 0 &&
-          (cur as Lang.Array)[0] instanceof WorkoutsView) {
-        ItemListFactory.openWorkoutsList();
-      }
-    } catch (ex) {
-    }
+    // onHide() cancels the timer, so this view is still the current one.
+    ItemListFactory.openWorkoutsList();
   }
 
   function stopOpenTimer() as Void {
@@ -62,6 +56,10 @@ class WorkoutsView extends WatchUi.View {
     var h = dc.getHeight();
 
     RoundUi.drawMenuHint(dc);
+
+    if (UiState.starting) {
+      return;
+    }
 
     if (UiState.loading) {
       var lv = new LoadingView();
@@ -110,7 +108,7 @@ class WorkoutsDelegate extends WatchUi.BehaviorDelegate {
     AppController.setScreen(AppController.SCREEN_WORKOUTS);
     // This runs inside getInitialView(): switching views or handling a failed
     // request here is unsafe, so start once the view exists.
-    UiState.setLoading(true);
+    UiState.starting = true;
     var t = new Timer.Timer();
     _startTimer = t;
     t.start(method(:startNow), 50, false);
@@ -118,7 +116,10 @@ class WorkoutsDelegate extends WatchUi.BehaviorDelegate {
 
   function startNow() as Void {
     _startTimer = null;
-    AppController.flows().startWorkouts(false);
+    UiState.starting = false;
+    if (!AppController.flows().resumeTraining()) {
+      AppController.flows().startWorkouts(false);
+    }
   }
 
   function onMenu() as Boolean {

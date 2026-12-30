@@ -217,8 +217,7 @@ module RoundUi {
     dc.drawText(centerX(dc), y, Graphics.FONT_XTINY, line, Graphics.TEXT_JUSTIFY_CENTER);
   }
 
-  // One line of text. Text wider than the clip is left-aligned and shifted by
-  // the marquee offset; shorter text uses the requested alignment.
+  // One left-aligned line, clipped and shifted by the marquee offset.
   function drawMarqueeLine(
     dc as Graphics.Dc,
     x as Number,
@@ -226,13 +225,8 @@ module RoundUi {
     clipW as Number,
     text as String,
     font as Graphics.FontDefinition,
-    centered as Boolean,
     marqueeOffset as Number
   ) as Void {
-    if (centered && dc.getTextWidthInPixels(text, font) <= clipW) {
-      dc.drawText(x + clipW / 2, top, font, text, Graphics.TEXT_JUSTIFY_CENTER);
-      return;
-    }
     dc.setClip(x, top, clipW, dc.getFontHeight(font) + 2);
     dc.drawText(x + marqueeOffset, top, font, text, Graphics.TEXT_JUSTIFY_LEFT);
     dc.clearClip();

@@ -46,6 +46,7 @@ module CacheStore {
       }
     }
     clearLegacyKeys();
+    ResumeStore.clear();
   }
 
   function clearTag(t as String) as Void {

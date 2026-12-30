@@ -3,8 +3,16 @@ import Toybox.Lang;
 import Toybox.System;
 
 module HttpDebug {
-  const ENABLED = true;
+  // Logs exist only in debug builds; "make release" (-r) turns them off.
+  (:debug) const ENABLED = true;
+  (:release) const ENABLED = false;
   const REDACT_SECRETS = true;
+
+  function log(msg as String) as Void {
+    if (ENABLED) {
+      System.println(msg);
+    }
+  }
 
   function logRequest(url as String, body as Lang.Dictionary or Null, opts as Lang.Dictionary or Null) as Void {
     if (!ENABLED) {

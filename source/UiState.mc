@@ -3,6 +3,7 @@ import Toybox.System;
 
 module UiState {
   var loading as Boolean = false;
+  var starting as Boolean = false;
   var error as String or Null = null;
   var fromCache as Boolean = false;
   var banner as String or Null = null;
@@ -77,6 +78,14 @@ module UiState {
 
   function clearNotice() as Void {
     notice = null;
+  }
+
+  // Time left for a temporary notice; 0 when there is nothing to expire.
+  function noticeRemainingMs() as Number {
+    if (currentNotice() == null || noticeMs == 0) {
+      return 0;
+    }
+    return noticeMs - (System.getTimer() - noticeStart);
   }
 
   function currentNotice() as String or Null {

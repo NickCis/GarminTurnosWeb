@@ -17,7 +17,9 @@ En el reloj configurarás **dominio**, **usuario** y **contraseña** (los mismos
 1. **Configuración inicial** — Una misma vista con dos páginas: la primera es una explicación de pantalla completa (`Dispositivo > Apps > Turnos Web`) con indicador curvo de la acción Start; al bajar o presionar Start aparece la lista: **Buscar gimnasio** primero, luego dominio, usuario, contraseña, modo de API y **Continuar**. **Continuar** se muestra en gris con subtítulo rojo cuando falta un dato. Al subir desde el inicio de la lista se vuelve a la explicación. La búsqueda de gimnasio muestra una pantalla de carga, resultados con nombre/localidad y opción de reintentar si hay error de red.
 2. **Lista de planes/programas** — Tras un login válido se obtienen los planes asignados (API nueva) o los programas (API vieja). El usuario selecciona uno con **Start/Stop**.
 3. **Menú de semanas** — En la API nueva, el plan se divide primero en `Semana 1`, `Semana 2`, etc., marcando y enfocando la **semana actual**. Al entrar a una semana se listan sus sesiones con el **día** como subtítulo (`Lunes`, `Miércoles`, …) y se enfoca la sesión de hoy. En la API vieja se muestra directamente la lista de WODs con fecha.
-4. **Detalle del entrenamiento** — Se muestran el título (una línea, con carrusel si es largo), la **hora** y el cuerpo de texto limpio (descripción + bloques de ejercicios en la API nueva; HTML limpiado en la vieja). En la API nueva, **Start** abre un menú con **Marcar como hecho**, que pide confirmación antes de guardar.
+4. **Detalle del entrenamiento** — Se muestran el título (una línea, con elipsis si es largo), la **hora** y el cuerpo de texto limpio (descripción + bloques de ejercicios en la API nueva; HTML limpiado en la vieja). En la API nueva, **Start** abre un menú con **Marcar como hecho**, que pide confirmación antes de guardar.
+
+**Retomar:** si la app se cierra mientras se ve un entrenamiento, al reabrirla dentro de las 2 horas vuelve a ese entrenamiento. Volver con **Back** lo descarta.
 
 **Atrás:** botón **Back/Stop** estándar del reloj.
 

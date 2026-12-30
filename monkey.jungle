@@ -3,7 +3,8 @@ project.manifest = manifest.xml
 # Monkey Motion lives outside base resources so some devices can omit it.
 base.resourcePath = $(base.resourcePath);resources-anim
 
-# Devices without Monkey Motion support: text-only loading.
+# Text-only loading: no Monkey Motion support, or only 128 KB for apps, where
+# the animation runs out of memory.
 fr55.resourcePath = resources;resources-fr55
 fr645.resourcePath = resources
 fr645m.resourcePath = resources
@@ -12,3 +13,7 @@ enduro.resourcePath = resources
 enduro3.resourcePath = resources
 vivoactive3.resourcePath = resources;resources-vivoactive3
 vivoactive3m.resourcePath = resources;resources-vivoactive3m
+fr245.resourcePath = resources
+fenix6.resourcePath = resources
+fenix6s.resourcePath = resources
+venusq.resourcePath = resources;resources-venusq

@@ -53,6 +53,7 @@ module NavHelper {
   }
 
   function handleBackFromDetail() as Boolean {
+    ResumeStore.clear();
     WatchUi.popView(WatchUi.SLIDE_RIGHT);
     AppController.setScreen(AppController.SCREEN_TRAININGS);
     return true;

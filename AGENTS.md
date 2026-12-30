@@ -10,5 +10,5 @@
 make animations
 ```
 
-- `resources-anim/animations/animations.xml` exposes `LoadingSpinner`; `LoadingAnimation.mc` uses it via `Rez.Drawables.LoadingSpinner`. Devices in `NO_ANIM_DEVICES` (fr55, fr645, fr645m, fr935, vivoactive3/3m, enduro/enduro3) draw centered text only — animations omitted via `monkey.jungle`.
+- `resources-anim/animations/animations.xml` exposes `LoadingSpinner`; `LoadingAnimation.mc` uses it via `Rez.Drawables.LoadingSpinner`. Devices in `NO_ANIM_DEVICES` (fr55, fr645, fr645m, fr935, vivoactive3/3m, enduro/enduro3, and the 128 KB fr245, fenix6, fenix6s, venusq) draw centered text only — animations omitted via `monkey.jungle`.
 - Avoid tight `Timer.Timer` intervals that trigger Garmin simulator warnings; prefer `AnimationLayer` for loading animations.

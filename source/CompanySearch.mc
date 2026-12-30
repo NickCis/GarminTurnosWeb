@@ -1,6 +1,5 @@
 import Toybox.Graphics;
 import Toybox.Lang;
-import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -84,7 +83,7 @@ class CompanySearchTask {
     _loadingPushed = false;
     UiState.banner = L10n.t(Rez.Strings.ConfigureSearching);
     UiState.bannerWarning = false;
-    System.println("[Search] scheduled");
+    HttpDebug.log("[Search] scheduled");
     try {
       if (currentIsResultMenu()) {
         // Retry from the error/no-results menu: replace it with the loader.
@@ -108,6 +107,11 @@ class CompanySearchTask {
   }
 
   function currentIsResultMenu() as Boolean {
+    // getCurrentView() needs API 3.4. A missing symbol is a fatal error that
+    // try/catch cannot stop, so check it first.
+    if (!(WatchUi has :getCurrentView)) {
+      return false;
+    }
     try {
       var cur = WatchUi.getCurrentView();
       if (cur instanceof Lang.Array && (cur as Lang.Array).size() > 0) {
@@ -123,7 +127,7 @@ class CompanySearchTask {
     if (!_active) {
       return;
     }
-    System.println("[Search] request");
+    HttpDebug.log("[Search] request");
     DirectoryApi.search(_query, method(:afterSearch));
   }
 
@@ -136,7 +140,7 @@ class CompanySearchTask {
     WatchUi.requestUpdate();
     var ok = args[0] as Boolean;
     var data = args[1];
-    System.println("[Search] result ok=" + ok.toString() + " kind=" + (args[3] as String));
+    HttpDebug.log("[Search] result ok=" + ok.toString() + " kind=" + (args[3] as String));
     if (!ok) {
       pushMenu(null, errorMessage(args), true);
       CompanySearch.taskDone();
@@ -225,13 +229,13 @@ class CompanySearchQueryDelegate extends WatchUi.TextPickerDelegate {
   // The native TextPicker closes itself after these callbacks.
   // Do not call WatchUi.popView() here: it would pop the view below.
   function onTextEntered(text as String, changed as Boolean) as Boolean {
-    System.println("[Search] picker entered");
+    HttpDebug.log("[Search] picker entered");
     CompanySearch.queueQuery(text);
     return true;
   }
 
   function onCancel() as Boolean {
-    System.println("[Search] picker cancel");
+    HttpDebug.log("[Search] picker cancel");
     return true;
   }
 }

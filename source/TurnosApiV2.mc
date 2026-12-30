@@ -709,10 +709,6 @@ class TurnosApiV2Client {
           if (name.length() == 0) {
             name = L10n.t(Rez.Strings.TrainingsTitle);
           }
-          System.println(
-            "[Plan] id=" + entId + " nombre=" + rawName +
-            " day=" + dayName + " -> " + name
-          );
           var isToday = todayEntId.length() > 0 && entId.equals(todayEntId) &&
             (currentWeek == null || week == currentWeek);
           if (!isToday && currentWeek != null && currentDay != null &&

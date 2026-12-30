@@ -164,6 +164,66 @@ class FlowCoordinator {
     fetchWorkouts();
   }
 
+  // Reopens the training that was on screen when the app closed, with the usual
+  // screens below it for Back. Needs everything cached; returns false otherwise.
+  function resumeTraining() as Boolean {
+    var saved = ResumeStore.load();
+    if (saved == null) {
+      return false;
+    }
+    var wid = AppState.dictString(saved, "workout");
+    var tid = AppState.dictString(saved, "training");
+    var panel = CacheStore.getPanel();
+    var trainings = CacheStore.getTrainings(wid);
+    if (panel == null || trainings == null || CacheStore.getPlani(tid) == null) {
+      return false;
+    }
+    var workouts = AppState.workoutsWithCleanLabels(panel);
+    var widx = -1;
+    for (var i = 0; i < workouts.size(); i++) {
+      if (AppState.workoutId(workouts[i] as Lang.Dictionary).equals(wid)) {
+        widx = i;
+        break;
+      }
+    }
+    var tidx = -1;
+    for (var j = 0; j < trainings.size(); j++) {
+      var t = trainings[j] as Lang.Dictionary;
+      if (AppState.trainingId(t).equals(tid) &&
+          AppState.dictString(t, "semana").equals(AppState.dictString(saved, "week")) &&
+          AppState.dictString(t, "dia").equals(AppState.dictString(saved, "day"))) {
+        tidx = j;
+        break;
+      }
+    }
+    if (widx < 0 || tidx < 0) {
+      return false;
+    }
+    AppState.workouts = workouts;
+    AppState.trainings = trainings;
+    AppState.selectedWorkout = workouts[widx] as Lang.Dictionary;
+    AppState.selectedTraining = trainings[tidx] as Lang.Dictionary;
+    UiState.setReady(true);
+    ItemListFactory.openWorkoutsList();
+    ItemListFactory.focusWorkout(widx);
+    if (AppController.isV2Workout()) {
+      ItemListFactory.pushWeeksMenu();
+      var week = AppState.trainingWeek(AppState.selectedTraining);
+      ItemListFactory.focusWeek(week);
+      AppState.selectedWeek = week;
+      ItemListFactory.pushWeekSessions(week);
+    } else {
+      ItemListFactory.pushTrainingsList();
+    }
+    ItemListFactory.focusTraining(tidx);
+    openDetail(false);
+    var scroll = HttpSupport.numberField(saved, "scroll");
+    if (scroll != null) {
+      AppState.scrollOffset = scroll;
+    }
+    return true;
+  }
+
   function openTrainings(forceRefresh as Boolean) as Void {
     AppController.setScreen(AppController.SCREEN_TRAININGS);
     if (AppState.selectedWorkout == null) {
@@ -258,6 +318,8 @@ class FlowCoordinator {
       return;
     }
     UiState.clearNotice();
+    // Also saved here because onStop() does not run after a crash.
+    ResumeStore.save();
     var tid = AppState.trainingId(AppState.selectedTraining);
     var cached = CacheStore.getPlani(tid);
     if (!SessionStore.hasSession()) {

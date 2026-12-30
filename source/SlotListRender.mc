@@ -190,7 +190,6 @@ module SlotListRender {
         clipW,
         title,
         Graphics.FONT_SMALL,
-        false,
         marqueeOffset
       );
       return;

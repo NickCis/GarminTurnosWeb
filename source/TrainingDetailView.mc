@@ -5,48 +5,45 @@ import Toybox.Timer;
 import Toybox.WatchUi;
 
 class TrainingDetailView extends WatchUi.View {
-  const MARQUEE_TICK_MS = 50;
-  const CLOCK_TICK_MS = 1000;
-
   var _linesKey as String = "";
   var _bodyTop as Number = 68;
   var _lineH as Number = 14;
   var _maxScrollOffset as Number = 0;
   var _loadingAnimation as LoadingAnimationController;
-  var _marquee as TextMarquee;
-  var _titleW as Number = 0;
-  var _titleClipW as Number = 0;
-  var _headerLine as String = "";
   var _timer as Timer.Timer or Null = null;
-  var _timerMs as Number = 0;
+  var _visible as Boolean = false;
 
   function initialize() {
     View.initialize();
     _loadingAnimation = new LoadingAnimationController();
-    _marquee = new TextMarquee();
-    _marquee.reset();
   }
 
   function onShow() as Void {
-    startTimer(CLOCK_TICK_MS);
+    _visible = true;
   }
 
   function onHide() as Void {
+    _visible = false;
     _loadingAnimation.stop(self);
     stopTimer();
   }
 
-  // The fast tick is only needed while the title scrolls; otherwise one tick
-  // per second is enough to keep the clock and the notice up to date.
-  function startTimer(ms as Number) as Void {
-    if (_timer != null && _timerMs == ms) {
+  // Battery: this screen stays open for a whole class. Nothing here animates;
+  // the only redraws are one per minute for the clock and one when a notice
+  // expires.
+  function scheduleNextUpdate() as Void {
+    stopTimer();
+    if (!_visible) {
       return;
     }
-    stopTimer();
+    var ms = (60 - System.getClockTime().sec) * 1000;
+    var noticeMs = UiState.noticeRemainingMs();
+    if (noticeMs > 0 && noticeMs < ms) {
+      ms = noticeMs;
+    }
     var t = new Timer.Timer();
     _timer = t;
-    _timerMs = ms;
-    t.start(method(:onTick), ms, true);
+    t.start(method(:onTick), ms + 50, false);
   }
 
   function stopTimer() as Void {
@@ -57,15 +54,8 @@ class TrainingDetailView extends WatchUi.View {
   }
 
   function onTick() as Void {
-    if (UiState.loading || UiState.error != null) {
-      return;
-    }
-    var before = _marquee.getOffset();
-    _marquee.tick(_titleW, _titleClipW);
-    if (_marquee.getOffset() != before || !headerLine().equals(_headerLine)) {
-      WatchUi.requestUpdate();
-    }
-    startTimer(_titleW > _titleClipW ? MARQUEE_TICK_MS : CLOCK_TICK_MS);
+    _timer = null;
+    WatchUi.requestUpdate();
   }
 
   // Line below the title: the time of day, or a temporary notice.
@@ -137,6 +127,7 @@ class TrainingDetailView extends WatchUi.View {
       idx += 1;
     }
     RoundUi.drawStatusBanner(dc, UiState.banner, UiState.bannerWarning);
+    scheduleNextUpdate();
   }
 
   function drawBodyLine(dc as Graphics.Dc, text as String, y as Number) as Void {
@@ -158,23 +149,19 @@ class TrainingDetailView extends WatchUi.View {
   function drawTitleBlock(dc as Graphics.Dc) as Number {
     var y = DetailUi.TITLE_TOP;
     var title = AppState.detailTitle;
-    _titleClipW = DetailTextLayout.titleWidth(dc);
-    _titleW = dc.getTextWidthInPixels(title, DetailUi.TITLE_FONT);
     if (title.length() > 0) {
       dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-      RoundUi.drawMarqueeLine(
-        dc,
-        (dc.getWidth() - _titleClipW) / 2,
+      dc.drawText(
+        RoundUi.centerX(dc),
         y,
-        _titleClipW,
-        title,
         DetailUi.TITLE_FONT,
-        true,
-        _marquee.getOffset()
+        RoundUi.ellipsizeLine(
+          dc, title, DetailUi.TITLE_FONT, DetailTextLayout.titleWidth(dc)
+        ),
+        Graphics.TEXT_JUSTIFY_CENTER
       );
       y += DetailTextLayout.titleLineHeight(dc);
     }
-    _headerLine = headerLine();
     var color = UiState.currentNotice() != null ? UiState.noticeColor : Graphics.COLOR_LT_GRAY;
     dc.setColor(color, Graphics.COLOR_TRANSPARENT);
     dc.drawText(
@@ -182,7 +169,7 @@ class TrainingDetailView extends WatchUi.View {
       y,
       Graphics.FONT_XTINY,
       RoundUi.ellipsizeLine(
-        dc, _headerLine, Graphics.FONT_XTINY, DetailTextLayout.maxWidthAt(dc, y)
+        dc, headerLine(), Graphics.FONT_XTINY, DetailTextLayout.maxWidthAt(dc, y)
       ),
       Graphics.TEXT_JUSTIFY_CENTER
     );

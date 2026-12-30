@@ -46,6 +46,7 @@ class ItemListView extends WatchUi.View {
   var _rowHeight as Number = 80;
   var _anim as SlotScrollAnimator or Null = null;
   var _listTimer as Timer.Timer or Null = null;
+  var _visible as Boolean = false;
   var _marquee as TextMarquee;
   var _marqueeTextW as Number = 0;
   var _marqueeClipW as Number = 0;
@@ -173,23 +174,24 @@ class ItemListView extends WatchUi.View {
     return _centerIndex;
   }
 
-  function usesListTimer() as Boolean {
-    return _anim != null;
-  }
-
   function onShow() as Void {
-    startListTimer();
+    _visible = true;
   }
 
   function onHide() as Void {
+    _visible = false;
     stopListTimer();
   }
 
+  // Battery: the timer only runs while something moves (row slide or marquee).
+  function needsListTimer() as Boolean {
+    return _pendingCenter != null || _marqueeTextW > _marqueeClipW;
+  }
+
   function startListTimer() as Void {
-    if (!usesListTimer()) {
+    if (!_visible || _listTimer != null) {
       return;
     }
-    stopListTimer();
     var t = new Timer.Timer();
     _listTimer = t;
     t.start(method(:tickListFrame), ListUi.TICK_MS, true);
@@ -229,6 +231,7 @@ class ItemListView extends WatchUi.View {
     _marquee.reset();
     if (_anim != null) {
       _anim.startSlide(_rowHeight, -(_pendingCenter - _centerIndex));
+      startListTimer();
     } else {
       _centerIndex = _pendingCenter;
       _pendingCenter = null;
@@ -255,6 +258,9 @@ class ItemListView extends WatchUi.View {
       _anim.reset();
       _marquee.reset();
       WatchUi.requestUpdate();
+    }
+    if (!needsListTimer()) {
+      stopListTimer();
     }
   }
 
@@ -322,6 +328,9 @@ class ItemListView extends WatchUi.View {
     } else {
       _marqueeTextW = 0;
       _marqueeClipW = 0;
+    }
+    if (needsListTimer()) {
+      startListTimer();
     }
     var offsetY = _anim != null ? _anim.getOffsetY() : 0;
     SlotListRender.drawSlots(
@@ -745,6 +754,24 @@ module ItemListFactory {
     } catch (ex) {
     }
     pushTrainingsList();
+  }
+
+  function focusWorkout(tidx as Number) as Void {
+    if (_workoutsView != null) {
+      _workoutsView.focusTidx(tidx);
+    }
+  }
+
+  function focusWeek(week as Number) as Void {
+    if (_weeksView != null) {
+      _weeksView.focusTidx(week);
+    }
+  }
+
+  function focusTraining(tidx as Number) as Void {
+    if (_trainingsView != null) {
+      _trainingsView.focusTidx(tidx);
+    }
   }
 
   function clearTrainingsView() as Void {
